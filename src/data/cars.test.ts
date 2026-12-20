@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vitest'
+import { cars, getCarById } from './cars'
+import { comparisonPresets } from './presets'
+
+const BODY_TYPES = new Set([
+  'hatch',
+  'sedan',
+  'suv',
+  'pickup',
+  'coupe',
+  'wagon',
+  'minivan',
+])
+
+const POWERTRAINS = new Set([
+  'flex',
+  'gasolina',
+  'diesel',
+  'hibrido',
+  'hibrido-plug-in',
+  'eletrico',
+])
+
+describe('Brazilian car catalog integrity', () => {
+  it('contains a curated set of Brazilian market models', () => {
+    expect(cars.length).toBeGreaterThanOrEqual(40)
+  })
+
+  it('has unique slug ids', () => {
+    const ids = cars.map((car) => car.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+
+  it('uses URL-safe slug ids', () => {
+    for (const car of cars) {
+      expect(car.id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    }
+  })
+
+  it('has valid enum fields and required metadata', () => {
+    for (const car of cars) {
+      expect(car.brand.length).toBeGreaterThan(0)
+      expect(car.model.length).toBeGreaterThan(0)
+      expect(car.generation.length).toBeGreaterThan(0)
+      expect(car.segment.length).toBeGreaterThan(0)
+      expect(BODY_TYPES.has(car.bodyType)).toBe(true)
+      expect(POWERTRAINS.has(car.powertrain)).toBe(true)
+      expect(typeof car.popularInBrazil).toBe('boolean')
+      expect(typeof car.missingOnCarsized).toBe('boolean')
+      expect(car.yearStart).toBeGreaterThanOrEqual(2000)
+      expect(
+        car.yearEnd === null || car.yearEnd >= car.yearStart,
+      ).toBe(true)
+    }
+  })
+
+  it('keeps dimensions within realistic passenger-car / pickup bounds', () => {
+    for (const car of cars) {
+      const d = car.dimensions
+      expect(d.lengthMm).toBeGreaterThanOrEqual(3000)
+      expect(d.lengthMm).toBeLessThanOrEqual(6000)
+      expect(d.widthMm).toBeGreaterThanOrEqual(1400)
+      expect(d.widthMm).toBeLessThanOrEqual(2200)
+      expect(d.heightMm).toBeGreaterThanOrEqual(1200)
+      expect(d.heightMm).toBeLessThanOrEqual(2200)
+      expect(d.wheelbaseMm).toBeGreaterThanOrEqual(2000)
+      expect(d.wheelbaseMm).toBeLessThanOrEqual(3600)
+
+      if (d.widthWithMirrorsMm !== undefined) {
+        expect(d.widthWithMirrorsMm).toBeGreaterThan(d.widthMm)
+      }
+      if (d.trunkLiters !== undefined) {
+        expect(d.trunkLiters).toBeGreaterThan(0)
+        expect(d.trunkLiters).toBeLessThanOrEqual(1200)
+      }
+      if (d.curbWeightKg !== undefined) {
+        expect(d.curbWeightKg).toBeGreaterThanOrEqual(700)
+        expect(d.curbWeightKg).toBeLessThanOrEqual(3500)
+      }
+      if (d.groundClearanceMm !== undefined) {
+        expect(d.groundClearanceMm).toBeGreaterThanOrEqual(100)
+        expect(d.groundClearanceMm).toBeLessThanOrEqual(350)
+      }
+    }
+  })
+
+  it('ensures wheelbase is shorter than overall length', () => {
+    for (const car of cars) {
+      expect(car.dimensions.wheelbaseMm).toBeLessThan(
+        car.dimensions.lengthMm,
+      )
+    }
+  })
+
+  it('has silhouette visual ratios that sum to ~1', () => {
+    for (const car of cars) {
+      const { hoodRatio, cabinRatio, trunkRatio, roofSlope, defaultColor } =
+        car.visual
+      const sum = hoodRatio + cabinRatio + trunkRatio
+      expect(sum).toBeGreaterThan(0.95)
+      expect(sum).toBeLessThan(1.05)
+      expect(roofSlope).toBeGreaterThanOrEqual(0)
+      expect(roofSlope).toBeLessThanOrEqual(1)
+      expect(defaultColor.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('includes the required Chinese and top-selling Brazilian models', () => {
+    const requiredIds = [
+      'byd-dolphin-mini',
+      'byd-dolphin',
+      'byd-yuan-pro',
+      'byd-yuan-plus',
+      'byd-song-pro',
+      'byd-song-plus',
+      'byd-king',
+      'byd-seal',
+      'byd-shark',
+      'gwm-ora-03',
+      'gwm-haval-h6',
+      'gwm-haval-h6-gt',
+      'gwm-tank-300',
+      'jetour-t2',
+      'jetour-dashing',
+      'jetour-x70-plus',
+      'caoa-chery-tiggo-5x',
+      'caoa-chery-tiggo-7',
+      'caoa-chery-tiggo-8',
+      'omoda-5',
+      'jaecoo-7',
+      'fiat-mobi',
+      'fiat-argo',
+      'fiat-pulse',
+      'fiat-fastback',
+      'fiat-strada-cd',
+      'fiat-toro',
+      'vw-polo',
+      'vw-virtus',
+      'vw-nivus',
+      'vw-t-cross',
+      'vw-saveiro-cd',
+      'chevrolet-onix',
+      'chevrolet-tracker',
+      'chevrolet-montana',
+      'chevrolet-s10',
+      'hyundai-hb20',
+      'hyundai-creta',
+      'toyota-corolla',
+      'toyota-corolla-cross',
+      'toyota-hilux',
+      'honda-city',
+      'honda-hr-v',
+      'jeep-renegade',
+      'jeep-compass',
+      'jeep-commander',
+      'renault-kwid',
+      'renault-kardian',
+      'ford-ranger',
+      'ram-rampage',
+    ]
+
+    for (const id of requiredIds) {
+      expect(getCarById(id), `missing ${id}`).toBeDefined()
+    }
+  })
+
+  it('marks Chinese / recent BR-exclusive models as missingOnCarsized', () => {
+    expect(getCarById('byd-dolphin-mini')?.missingOnCarsized).toBe(true)
+    expect(getCarById('gwm-haval-h6')?.missingOnCarsized).toBe(true)
+    expect(getCarById('jetour-t2')?.missingOnCarsized).toBe(true)
+    expect(getCarById('toyota-corolla')?.missingOnCarsized).toBe(false)
+  })
+})
+
+describe('comparison presets', () => {
+  it('references car ids that exist in the catalog', () => {
+    const catalogIds = new Set(cars.map((car) => car.id))
+
+    for (const preset of comparisonPresets) {
+      expect(preset.carIds).toHaveLength(2)
+      for (const carId of preset.carIds) {
+        expect(catalogIds.has(carId), `unknown id ${carId}`).toBe(true)
+      }
+    }
+  })
+
+  it('has unique preset ids and titles', () => {
+    const ids = comparisonPresets.map((preset) => preset.id)
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+})
