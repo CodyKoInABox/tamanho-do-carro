@@ -1,0 +1,84 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light dark;
+
+  --font-display: 'Sora', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: light-dark(#f3f6f8, #0f1418);
+  --color-surface: light-dark(#ffffff, #182028);
+  --color-ink: light-dark(#14202b, #e8eef3);
+  --color-muted: light-dark(#5b6b78, #9aabba);
+  --color-accent: light-dark(#0f766e, #2dd4bf);
+  --color-accent-soft: light-dark(#ccfbf1, #134e4a);
+  --color-border: light-dark(#d5dee6, #2a3642);
+  --color-grid: light-dark(#e4ebf0, #1c262f);
+
+  font-family: var(--font-body);
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  line-height: 1.5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(
+      120% 80% at 0% 0%,
+      color-mix(in oklab, var(--color-accent) 12%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      90% 70% at 100% 0%,
+      color-mix(in oklab, var(--color-accent) 8%, transparent),
+      transparent 50%
+    ),
+    var(--color-bg);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes draw-grid {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.animate-fade-up {
+  animation: fade-up 0.55s ease-out both;
+}
+
+.animate-fade-up-delay {
+  animation: fade-up 0.65s ease-out 0.12s both;
+}
+
+.animate-grid {
+  animation: draw-grid 0.9s ease-out 0.2s both;
+}
