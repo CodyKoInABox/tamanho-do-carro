@@ -27,6 +27,7 @@ import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
 import { DoubleGarageCard } from './DoubleGarageCard'
 import { MallParkingCard } from './MallParkingCard'
 import { ParallelParkingCard } from './ParallelParkingCard'
+import { ParkingLiftCard } from './ParkingLiftCard'
 import { RoofClearanceCard } from './RoofClearanceCard'
 import { StreetManeuverCard } from './StreetManeuverCard'
 
@@ -1014,6 +1015,7 @@ export function GarageFitChecker({
     <ParallelParkingCard car1={car1} car2={car2} className="mt-8" />
     <MallParkingCard car1={car1} car2={car2} className="mt-8" />
     <DoubleGarageCard car1={car1} car2={car2} className="mt-8" />
+    <ParkingLiftCard car1={car1} car2={car2} className="mt-8" />
     </>
   )
 }
