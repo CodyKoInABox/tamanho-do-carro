@@ -10,7 +10,7 @@ export const LINEUP_MIN_CARS = 2
 
 /**
  * Shared pixels-per-millimeter scale for a multi-car lineup.
- * Side view uses the longest car; front/rear uses the widest (with mirrors).
+ * Side / top use the longest car; front/rear use the widest (with mirrors).
  */
 export function lineupPixelsPerMm(
   cars: readonly CarModel[],
@@ -20,7 +20,7 @@ export function lineupPixelsPerMm(
 ): number {
   if (cars.length === 0 || viewportWidthPx <= 0) return 0
 
-  if (view === 'side') {
+  if (view === 'side' || view === 'top') {
     return pixelsPerMm(cars, viewportWidthPx, paddingPx)
   }
 

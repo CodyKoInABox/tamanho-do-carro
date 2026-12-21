@@ -280,6 +280,194 @@ export interface OrthoProfileGeometry {
   closedGrille: boolean
 }
 
+/**
+ * Occupied ground footprint in square meters (body width, without mirrors).
+ * `lengthMm × widthMm / 1_000_000`.
+ */
+export function footprintAreaM2(car: CarModel): number {
+  return (car.dimensions.lengthMm * car.dimensions.widthMm) / 1_000_000
+}
+
+/** Top-down footprint geometry: length × mirror-span, body centered. */
+export interface TopProfileGeometry {
+  lengthMm: number
+  /** Full vertical span including wing mirrors. */
+  spanMm: number
+  bodyWidthMm: number
+  /** Top Y of the body (inside the mirror span). */
+  bodyTop: number
+  /** Bottom Y of the body. */
+  bodyBottom: number
+  /** Half of (span − body) — mirror stick-out on each side. */
+  mirrorSpan: number
+  hoodEnd: number
+  cabinEnd: number
+  trunkStart: number
+  midY: number
+}
+
+/**
+ * Exact top-down layout: horizontal `lengthMm` (nose at x=0, matching side),
+ * vertical span = `widthWithMirrorsMm`, body band = exact `widthMm`.
+ */
+export function topProfileGeometry(car: CarModel): TopProfileGeometry {
+  const lengthMm = car.dimensions.lengthMm
+  const bodyWidthMm = car.dimensions.widthMm
+  const spanMm = car.dimensions.widthWithMirrorsMm ?? bodyWidthMm
+  const bodyTop = (spanMm - bodyWidthMm) / 2
+  const { hoodRatio, cabinRatio } = car.visual
+  const hoodEnd = lengthMm * hoodRatio
+  const cabinEnd = hoodEnd + lengthMm * cabinRatio
+
+  return {
+    lengthMm,
+    spanMm,
+    bodyWidthMm,
+    bodyTop,
+    bodyBottom: bodyTop + bodyWidthMm,
+    mirrorSpan: (spanMm - bodyWidthMm) / 2,
+    hoodEnd,
+    cabinEnd,
+    trunkStart: cabinEnd,
+    midY: spanMm / 2,
+  }
+}
+
+export interface TopBodyPaths {
+  bodyPath: string
+  windshieldPath: string
+  roofPath: string
+  rearGlassPath: string
+  /** Cargo-bed outline for pickups; empty string otherwise. */
+  bedPath: string
+  hoodEnd: number
+  cabinEnd: number
+  trunkStart: number
+  bodyTop: number
+  bodyBottom: number
+  midY: number
+  lengthMm: number
+  spanMm: number
+  bodyWidthMm: number
+  mirrorSpan: number
+}
+
+/**
+ * Build top-down SVG path strings for the resolved archetype.
+ * Coordinates are millimeters in the length × mirror-span box (nose at x=0).
+ */
+export function buildTopBodyPaths(
+  car: CarModel,
+  geometry: TopProfileGeometry = topProfileGeometry(car),
+  features: SideProfileFeatures = sideProfileFeatures(car),
+): TopBodyPaths {
+  const {
+    lengthMm: L,
+    spanMm: S,
+    bodyWidthMm: W,
+    bodyTop: top,
+    bodyBottom: bottom,
+    hoodEnd,
+    cabinEnd,
+    trunkStart,
+    midY,
+    mirrorSpan,
+  } = geometry
+  const { pickupBed, slopingRoof, shortOverhangs, style } = features
+
+  const taper = W * (shortOverhangs ? 0.08 : slopingRoof ? 0.12 : 0.1)
+  const noseInset = Math.min(L * 0.04, 120)
+  const hoodX = shortOverhangs ? hoodEnd * 0.85 : hoodEnd * 0.92
+  const windshieldFront = hoodX
+  const windshieldRear = hoodX + L * (shortOverhangs ? 0.06 : 0.08)
+  const rearGlassFront = pickupBed
+    ? trunkStart - L * 0.04
+    : cabinEnd - L * 0.08
+  const rearGlassRear = pickupBed ? trunkStart : cabinEnd - L * 0.02
+  const roofFront = windshieldRear + L * 0.01
+  const roofRear = rearGlassFront - L * 0.01
+
+  // Body outline: tapered hood, fuller cabin, optional bed / deck taper at rear.
+  const rearTaper = pickupBed ? W * 0.02 : W * (slopingRoof ? 0.06 : 0.04)
+  const bodyPath = [
+    `M ${noseInset} ${top + taper}`,
+    `L ${hoodX} ${top}`,
+    `L ${trunkStart} ${top}`,
+    pickupBed
+      ? `L ${L - noseInset * 0.5} ${top + rearTaper} L ${L} ${top + W * 0.12}`
+      : `L ${L - noseInset} ${top + rearTaper} L ${L} ${midY - W * 0.18}`,
+    pickupBed
+      ? `L ${L} ${bottom - W * 0.12} L ${L - noseInset * 0.5} ${bottom - rearTaper}`
+      : `L ${L} ${midY + W * 0.18} L ${L - noseInset} ${bottom - rearTaper}`,
+    `L ${trunkStart} ${bottom}`,
+    `L ${hoodX} ${bottom}`,
+    `L ${noseInset} ${bottom - taper}`,
+    `L 0 ${midY}`,
+    'Z',
+  ].join(' ')
+
+  const windshieldPath = [
+    `M ${windshieldFront} ${top + W * 0.12}`,
+    `L ${windshieldRear} ${top + W * 0.22}`,
+    `L ${windshieldRear} ${bottom - W * 0.22}`,
+    `L ${windshieldFront} ${bottom - W * 0.12}`,
+    'Z',
+  ].join(' ')
+
+  const roofInset = W * (style === 'suv-offroad' ? 0.14 : 0.18)
+  const roofPath = [
+    `M ${roofFront} ${top + roofInset}`,
+    `L ${roofRear} ${top + roofInset * (slopingRoof ? 1.15 : 1)}`,
+    `L ${roofRear} ${bottom - roofInset * (slopingRoof ? 1.15 : 1)}`,
+    `L ${roofFront} ${bottom - roofInset}`,
+    'Z',
+  ].join(' ')
+
+  const rearGlassPath = pickupBed
+    ? [
+        `M ${rearGlassFront} ${top + W * 0.18}`,
+        `L ${rearGlassRear} ${top + W * 0.14}`,
+        `L ${rearGlassRear} ${bottom - W * 0.14}`,
+        `L ${rearGlassFront} ${bottom - W * 0.18}`,
+        'Z',
+      ].join(' ')
+    : [
+        `M ${rearGlassFront} ${top + W * 0.2}`,
+        `L ${rearGlassRear} ${top + W * 0.14}`,
+        `L ${rearGlassRear} ${bottom - W * 0.14}`,
+        `L ${rearGlassFront} ${bottom - W * 0.2}`,
+        'Z',
+      ].join(' ')
+
+  const bedPath = pickupBed
+    ? [
+        `M ${trunkStart + L * 0.01} ${top + W * 0.08}`,
+        `L ${L - L * 0.03} ${top + W * 0.08}`,
+        `L ${L - L * 0.02} ${bottom - W * 0.08}`,
+        `L ${trunkStart + L * 0.01} ${bottom - W * 0.08}`,
+        'Z',
+      ].join(' ')
+    : ''
+
+  return {
+    bodyPath,
+    windshieldPath,
+    roofPath,
+    rearGlassPath,
+    bedPath,
+    hoodEnd,
+    cabinEnd,
+    trunkStart,
+    bodyTop: top,
+    bodyBottom: bottom,
+    midY,
+    lengthMm: L,
+    spanMm: S,
+    bodyWidthMm: W,
+    mirrorSpan,
+  }
+}
+
 /** Front/rear geometry using width-with-mirrors span and ground clearance. */
 export function orthoProfileGeometry(car: CarModel): OrthoProfileGeometry {
   const bodyWidthMm = car.dimensions.widthMm

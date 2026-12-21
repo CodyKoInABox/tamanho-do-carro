@@ -39,7 +39,7 @@ export interface AppUrlState {
   lineup: LineupUrlState
 }
 
-const VIEWS: readonly CarView[] = ['side', 'front', 'rear']
+const VIEWS: readonly CarView[] = ['side', 'front', 'rear', 'top']
 const MODES: readonly ComparisonMode[] = ['overlay', 'side-by-side']
 const TABS: readonly AppTab[] = ['comparar', 'linha', 'catalogo']
 const LINEUP_LAYOUTS: readonly LineupLayoutParam[] = ['row', 'stacked']
