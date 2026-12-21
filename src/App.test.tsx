@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { comparisonPresets } from './data/presets'
 import {
+  COMPARISON_FAVORITES_STORAGE_KEY,
+  COMPARISON_HISTORY_STORAGE_KEY,
+} from './lib/comparisonHistory'
+import {
   RECENT_COMPARISONS_STORAGE_KEY,
   SAVED_CARS_STORAGE_KEY,
 } from './lib/garageStorage'
@@ -312,6 +316,60 @@ describe('App', () => {
     await user.click(
       screen.getByTestId(
         `garagem-recent-${second.carIds[0]}-${second.carIds[1]}`,
+      ),
+    )
+
+    const canvas = screen.getByTestId('comparison-canvas')
+    expect(
+      within(canvas).getByText(/Carro 1 · GWM Haval H6/),
+    ).toBeInTheDocument()
+    expect(
+      within(canvas).getByText(/Carro 2 · Toyota Corolla Cross/),
+    ).toBeInTheDocument()
+  })
+
+  it('barra Recentes e Favoritos grava o par, favorita e restaura', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(screen.getByTestId('comparison-history-bar')).toBeInTheDocument()
+    expect(
+      window.localStorage.getItem(COMPARISON_HISTORY_STORAGE_KEY),
+    ).toBeNull()
+
+    const second = comparisonPresets[1]
+    await user.click(screen.getByRole('button', { name: second.title }))
+
+    const history = JSON.parse(
+      window.localStorage.getItem(COMPARISON_HISTORY_STORAGE_KEY)!,
+    ) as Array<{ carAId: string; carBId: string }>
+    expect(history[0]).toMatchObject({
+      carAId: second.carIds[0],
+      carBId: second.carIds[1],
+    })
+
+    await user.click(screen.getByTestId('comparison-favorite-toggle'))
+    expect(
+      JSON.parse(window.localStorage.getItem(COMPARISON_FAVORITES_STORAGE_KEY)!),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          carAId: second.carIds[0],
+          carBId: second.carIds[1],
+        }),
+      ]),
+    )
+    expect(screen.getByTestId('comparison-favorite-toggle')).toHaveAttribute(
+      'data-favorited',
+      'true',
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: comparisonPresets[0].title }),
+    )
+    await user.click(
+      screen.getByTestId(
+        `comparison-fav-${second.carIds[0]}-${second.carIds[1]}`,
       ),
     )
 

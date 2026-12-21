@@ -1,11 +1,18 @@
 import { useMemo, useState } from 'react'
 import { diffPercent } from '../lib/dimensions'
 import {
+  formatAreaDelta,
+  formatAreaM2,
   formatLinearMm,
   formatOptionalNumber,
   formatSignedDelta,
   type LinearUnit,
 } from '../lib/format'
+import {
+  buildSpecsVerdict,
+  computeFootprintM2,
+  type SpecsHighlightTone,
+} from '../lib/specsSummary'
 import type { CarModel } from '../types/car'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
 
@@ -15,7 +22,7 @@ export interface SpecsTableProps {
   className?: string
 }
 
-type SpecKind = 'linear' | 'liters' | 'kg'
+type SpecKind = 'linear' | 'liters' | 'kg' | 'area'
 
 type SpecRowDef = {
   id: string
@@ -50,6 +57,12 @@ const SPEC_ROWS: SpecRowDef[] = [
     getValue: (car) => car.dimensions.heightMm,
   },
   {
+    id: 'footprint',
+    label: 'Área na vaga (m²)',
+    kind: 'area',
+    getValue: (car) => computeFootprintM2(car),
+  },
+  {
     id: 'wheelbase',
     label: 'Entre-eixos',
     kind: 'linear',
@@ -75,6 +88,26 @@ const SPEC_ROWS: SpecRowDef[] = [
   },
 ]
 
+function highlightToneClass(tone: SpecsHighlightTone): string {
+  switch (tone) {
+    case 'positive':
+      return 'border-[var(--color-accent)]/30 bg-[var(--color-accent-soft)] text-[var(--color-accent)]'
+    case 'negative':
+      return 'border-[#c2410c]/30 bg-[#c2410c]/10 text-[#c2410c]'
+    default:
+      return 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)]'
+  }
+}
+
+function highlightTestId(label: string): string {
+  return `specs-highlight-${label
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}`
+}
+
 const UNIT_OPTIONS: { id: LinearUnit; label: string }[] = [
   { id: 'cm', label: 'cm' },
   { id: 'mm', label: 'mm' },
@@ -89,6 +122,7 @@ function formatCell(
   if (value === undefined) return '—'
   if (kind === 'linear') return formatLinearMm(value, unit)
   if (kind === 'liters') return formatOptionalNumber(value, 'L')
+  if (kind === 'area') return formatAreaM2(value)
   return formatOptionalNumber(value, 'kg')
 }
 
@@ -160,6 +194,11 @@ function ComparisonBars({
 export function SpecsTable({ car1, car2, className }: SpecsTableProps) {
   const [unit, setUnit] = useState<LinearUnit>('cm')
 
+  const verdict = useMemo(
+    () => buildSpecsVerdict(car1, car2),
+    [car1, car2],
+  )
+
   const rows = useMemo(
     () =>
       SPEC_ROWS.map((row) => {
@@ -170,6 +209,9 @@ export function SpecsTable({ car1, car2, className }: SpecsTableProps) {
           delta = formatSignedDelta(a, b, unit) ?? '—'
         } else if (row.kind === 'liters') {
           delta = formatNonLinearDelta(a, b, 'L')
+        } else if (row.kind === 'area') {
+          delta =
+            a === undefined || b === undefined ? '—' : formatAreaDelta(a, b)
         } else {
           delta = formatNonLinearDelta(a, b, 'kg')
         }
@@ -236,6 +278,42 @@ export function SpecsTable({ car1, car2, className }: SpecsTableProps) {
           </div>
         </fieldset>
       </div>
+
+      <aside
+        className="mt-5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3.5 sm:p-4"
+        data-testid="specs-verdict"
+        aria-labelledby="specs-verdict-title"
+      >
+        <p
+          id="specs-verdict-title"
+          className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-muted)]"
+        >
+          Resumo rápido
+        </p>
+        <p
+          className="mt-1.5 text-sm leading-relaxed text-[var(--color-ink)]"
+          data-testid="specs-verdict-summary"
+        >
+          {verdict.summary}
+        </p>
+        {verdict.highlights.length > 0 && (
+          <ul
+            className="mt-3 flex list-none flex-wrap gap-2 p-0"
+            data-testid="specs-verdict-highlights"
+          >
+            {verdict.highlights.map((chip) => (
+              <li
+                key={`${chip.label}-${chip.value}`}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums ${highlightToneClass(chip.tone)}`}
+                data-testid={highlightTestId(chip.label)}
+              >
+                <span className="font-medium opacity-80">{chip.label}:</span>
+                <span>{chip.value}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
 
       <div
         className="mt-5 overflow-x-auto"
