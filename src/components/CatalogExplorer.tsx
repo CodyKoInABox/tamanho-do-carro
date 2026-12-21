@@ -16,10 +16,13 @@ import {
   SORT_OPTIONS,
 } from '../lib/labels'
 import type { BodyType, CarModel, Powertrain } from '../types/car'
+import { SaveCarButton } from './SaveCarButton'
 
 export interface CatalogExplorerProps {
   onUseAsCar1: (carId: string) => void
   onUseAsCar2: (carId: string) => void
+  savedCarIds?: string[]
+  onToggleSaved?: (carId: string) => void
 }
 
 /**
@@ -29,6 +32,8 @@ export interface CatalogExplorerProps {
 export function CatalogExplorer({
   onUseAsCar1,
   onUseAsCar2,
+  savedCarIds = [],
+  onToggleSaved,
 }: CatalogExplorerProps) {
   const [query, setQuery] = useState('')
   const [brand, setBrand] = useState('')
@@ -273,6 +278,8 @@ export function CatalogExplorer({
                 car={car}
                 onUseAsCar1={onUseAsCar1}
                 onUseAsCar2={onUseAsCar2}
+                saved={savedCarIds.includes(car.id)}
+                onToggleSaved={onToggleSaved}
               />
             </li>
           ))
@@ -388,9 +395,11 @@ export function CatalogExplorer({
                   </td>
                   <td className="px-3 py-3 align-top">
                     <ActionButtons
-                      carId={car.id}
+                      car={car}
                       onUseAsCar1={onUseAsCar1}
                       onUseAsCar2={onUseAsCar2}
+                      saved={savedCarIds.includes(car.id)}
+                      onToggleSaved={onToggleSaved}
                       testIdSuffix="table"
                     />
                   </td>
@@ -509,31 +518,45 @@ function BadgeRow({ car }: { car: CarModel }) {
 }
 
 function ActionButtons({
-  carId,
+  car,
   onUseAsCar1,
   onUseAsCar2,
+  saved,
+  onToggleSaved,
   testIdSuffix,
 }: {
-  carId: string
+  car: CarModel
   onUseAsCar1: (carId: string) => void
   onUseAsCar2: (carId: string) => void
+  saved?: boolean
+  onToggleSaved?: (carId: string) => void
   testIdSuffix: 'table' | 'card'
 }) {
   return (
-    <div className="flex flex-col gap-1.5 sm:flex-row">
+    <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center">
+      {onToggleSaved ? (
+        <SaveCarButton
+          carId={car.id}
+          carLabel={`${car.brand} ${car.model}`}
+          saved={Boolean(saved)}
+          onToggle={onToggleSaved}
+          compact
+          testId={`save-car-catalog-${car.id}-${testIdSuffix}`}
+        />
+      ) : null}
       <button
         type="button"
-        onClick={() => onUseAsCar1(carId)}
+        onClick={() => onUseAsCar1(car.id)}
         className="rounded-lg bg-[var(--color-accent)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-on-accent)] transition hover:opacity-90"
-        data-testid={`use-as-car1-${carId}-${testIdSuffix}`}
+        data-testid={`use-as-car1-${car.id}-${testIdSuffix}`}
       >
         Usar como Carro 1
       </button>
       <button
         type="button"
-        onClick={() => onUseAsCar2(carId)}
+        onClick={() => onUseAsCar2(car.id)}
         className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-accent)]"
-        data-testid={`use-as-car2-${carId}-${testIdSuffix}`}
+        data-testid={`use-as-car2-${car.id}-${testIdSuffix}`}
       >
         Usar como Carro 2
       </button>
@@ -545,24 +568,40 @@ function CatalogCard({
   car,
   onUseAsCar1,
   onUseAsCar2,
+  saved,
+  onToggleSaved,
 }: {
   car: CarModel
   onUseAsCar1: (carId: string) => void
   onUseAsCar2: (carId: string) => void
+  saved?: boolean
+  onToggleSaved?: (carId: string) => void
 }) {
   return (
     <article
       className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
       data-testid={`catalog-card-${car.id}`}
     >
-      <div className="flex flex-col gap-1.5">
-        <h2 className="font-display text-base font-semibold text-[var(--color-ink)]">
-          {car.brand} {car.model}
-        </h2>
-        <p className="text-xs text-[var(--color-muted)]">
-          {formatYearRange(car.yearStart, car.yearEnd)} · {car.generation}
-        </p>
-        <BadgeRow car={car} />
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <h2 className="font-display text-base font-semibold text-[var(--color-ink)]">
+            {car.brand} {car.model}
+          </h2>
+          <p className="text-xs text-[var(--color-muted)]">
+            {formatYearRange(car.yearStart, car.yearEnd)} · {car.generation}
+          </p>
+          <BadgeRow car={car} />
+        </div>
+        {onToggleSaved ? (
+          <SaveCarButton
+            carId={car.id}
+            carLabel={`${car.brand} ${car.model}`}
+            saved={Boolean(saved)}
+            onToggle={onToggleSaved}
+            compact
+            testId={`save-car-catalog-${car.id}-card-header`}
+          />
+        ) : null}
       </div>
 
       <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
@@ -584,7 +623,7 @@ function CatalogCard({
       </dl>
 
       <ActionButtons
-        carId={car.id}
+        car={car}
         onUseAsCar1={onUseAsCar1}
         onUseAsCar2={onUseAsCar2}
         testIdSuffix="card"

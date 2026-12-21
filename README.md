@@ -31,6 +31,7 @@ O catálogo curado em `src/data/cars.ts` cobre **78 modelos** do mercado brasile
 - [x] Pipeline de fotos recortadas em escala real + fallback de silhueta
 - [x] Download da comparação (`Baixar PNG` / SVG)
 - [x] Guia de contribuição em português
+- [x] Minha Garagem (favoritos + histórico recente no localStorage)
 
 ## Contribuindo
 
