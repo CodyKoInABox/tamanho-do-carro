@@ -22,11 +22,11 @@ const POWERTRAINS = new Set([
 ])
 
 describe('Brazilian car catalog integrity', () => {
-  it('contains at least 100 unique Brazilian market models', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(100)
+  it('contains at least 130 unique Brazilian market models', () => {
+    expect(cars.length).toBeGreaterThanOrEqual(130)
     const ids = cars.map((car) => car.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(new Set(ids).size).toBeGreaterThanOrEqual(100)
+    expect(new Set(ids).size).toBeGreaterThanOrEqual(130)
   })
 
   it('has unique slug ids', () => {
@@ -216,6 +216,34 @@ describe('Brazilian car catalog integrity', () => {
       'toyota-etios-hatch',
       'chevrolet-celta',
       'hyundai-hb20-gen1',
+      'volvo-ex40',
+      'volvo-xc60',
+      'toyota-rav4',
+      'honda-wr-v',
+      'honda-cr-v',
+      'hyundai-kona',
+      'renault-megane-e-tech',
+      'ford-bronco-sport',
+      'bmw-x1',
+      'bmw-320i',
+      'audi-q3',
+      'mercedes-gla',
+      'mini-cooper',
+      'fiat-punto',
+      'renault-sandero',
+      'vw-jetta',
+      'chevrolet-prisma',
+      'chevrolet-onix-plus',
+      'fiat-cronos',
+      'nissan-versa',
+      'hyundai-tucson',
+      'vw-tiguan',
+      'peugeot-3008',
+      'toyota-yaris',
+      'nissan-sentra',
+      'audi-a3',
+      'bmw-x3',
+      'vw-voyage',
     ]
 
     for (const id of requiredIds) {
