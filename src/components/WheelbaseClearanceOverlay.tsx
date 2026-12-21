@@ -8,6 +8,10 @@ export interface WheelbaseClearanceOverlayProps {
   color: string
   scale: number
   className?: string
+  /** When false, skip the shared lombada gauge (avoid double labels in overlay). */
+  showSpeedBump?: boolean
+  /** Shifts clearance callouts so stacked overlay cars stay readable. */
+  lane?: 0 | 1
 }
 
 /**
@@ -19,6 +23,8 @@ export function WheelbaseClearanceOverlay({
   color,
   scale,
   className,
+  showSpeedBump = true,
+  lane = 0,
 }: WheelbaseClearanceOverlayProps) {
   const lengthMm = car.dimensions.lengthMm
   const heightMm = car.dimensions.heightMm
@@ -31,13 +37,18 @@ export function WheelbaseClearanceOverlay({
   if (widthPx <= 0 || heightPx <= 0) return null
 
   const midX = (frontX + rearX) / 2
-  const wheelbaseY = heightMm - Math.min(heightMm * 0.08, 90)
+  const wheelbaseY =
+    heightMm - Math.min(heightMm * 0.08, 90) - lane * Math.min(heightMm * 0.06, 70)
   const tick = Math.max(heightMm * 0.018, 18)
   const stroke = Math.max(heightMm * 0.004, 8)
   const fontSize = Math.max(heightMm * 0.045, 55)
 
   // Place clearance bracket near the front third, clear of wheel arches.
-  const clearanceX = Math.min(Math.max(frontX * 0.45, lengthMm * 0.08), frontX - 40)
+  const clearanceBase = Math.min(
+    Math.max(frontX * 0.45, lengthMm * 0.08),
+    frontX - 40,
+  )
+  const clearanceX = clearanceBase + lane * Math.max(lengthMm * 0.06, 120)
   const bumpHeight = BR_SPEED_BUMP_HEIGHT_MM
   const bumpWidth = Math.max(lengthMm * 0.08, 180)
   const bumpX = clearanceX + 50
@@ -109,28 +120,31 @@ export function WheelbaseClearanceOverlay({
 
       {clearanceMm !== undefined ? (
         <g data-testid="ground-clearance-callout">
-          {/* Speed-bump gauge */}
-          <rect
-            x={bumpX}
-            y={heightMm - bumpHeight}
-            width={bumpWidth}
-            height={bumpHeight}
-            rx={Math.min(bumpHeight * 0.35, 28)}
-            fill="var(--color-border)"
-            opacity={0.55}
-            data-testid="speed-bump-reference"
-          />
-          <text
-            x={bumpX + bumpWidth / 2}
-            y={heightMm - bumpHeight - fontSize * 0.35}
-            textAnchor="middle"
-            fontFamily="var(--font-body), system-ui, sans-serif"
-            fontSize={fontSize * 0.72}
-            fontWeight={600}
-            fill="var(--color-muted)"
-          >
-            lombada 10 cm
-          </text>
+          {showSpeedBump ? (
+            <>
+              <rect
+                x={bumpX}
+                y={heightMm - bumpHeight}
+                width={bumpWidth}
+                height={bumpHeight}
+                rx={Math.min(bumpHeight * 0.35, 28)}
+                fill="var(--color-border)"
+                opacity={0.55}
+                data-testid="speed-bump-reference"
+              />
+              <text
+                x={bumpX + bumpWidth / 2}
+                y={heightMm - bumpHeight - fontSize * 0.35}
+                textAnchor="middle"
+                fontFamily="var(--font-body), system-ui, sans-serif"
+                fontSize={fontSize * 0.72}
+                fontWeight={600}
+                fill="var(--color-muted)"
+              >
+                lombada 10 cm
+              </text>
+            </>
+          ) : null}
 
           {/* Clearance bracket */}
           <line

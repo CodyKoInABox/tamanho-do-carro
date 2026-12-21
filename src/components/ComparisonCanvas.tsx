@@ -370,6 +370,13 @@ export function ComparisonCanvas({
   const humanGapPx = 16
   const humanReservePx =
     showHuman && human.widthPx > 0 ? human.widthPx + humanGapPx : 0
+  const sideGapPx = 40
+  const sideBySideContentWidth =
+    paddingPx * 2 +
+    size1.widthPx +
+    size2.widthPx +
+    humanReservePx +
+    sideGapPx * (showHuman ? 2 : 1)
   const contentHeightPx = Math.max(
     maxHeightPx,
     showHuman ? human.heightPx + HUMAN_LABEL_RESERVE_PX : 0,
@@ -576,7 +583,7 @@ export function ComparisonCanvas({
             style={{
               width:
                 mode === 'side-by-side'
-                  ? '100%'
+                  ? Math.max(stageWidth, sideBySideContentWidth)
                   : maxWidthPx + paddingPx * 2 + humanReservePx,
               minWidth: '100%',
               height: stageHeight,
@@ -651,6 +658,8 @@ export function ComparisonCanvas({
                               car={car}
                               color={color}
                               scale={scale}
+                              showSpeedBump={index === 1}
+                              lane={index === 1 ? 0 : 1}
                             />
                           </div>
                         ) : null}
@@ -661,13 +670,19 @@ export function ComparisonCanvas({
               </div>
             ) : (
               <div
-                className="absolute inset-x-0 flex items-end justify-center gap-6 px-4 sm:gap-10"
-                style={{ bottom: 36, height: contentHeightPx }}
+                className="absolute flex items-end justify-start gap-6 sm:gap-10"
+                style={{
+                  left: paddingPx,
+                  bottom: 36,
+                  height: contentHeightPx,
+                  width:
+                    size1.widthPx +
+                    size2.widthPx +
+                    humanReservePx +
+                    sideGapPx * (showHuman ? 2 : 1),
+                }}
                 data-testid="side-by-side-layer"
               >
-                {showHuman ? (
-                  <HumanScaleReference heightMm={humanHeightMm} scale={scale} />
-                ) : null}
                 <div className="relative flex flex-col items-center gap-2">
                   <CarGraphic
                     car={car1}
@@ -682,10 +697,15 @@ export function ComparisonCanvas({
                         car={car1}
                         color={CAR1_COLOR}
                         scale={scale}
+                        showSpeedBump
+                        lane={0}
                       />
                     </div>
                   ) : null}
                 </div>
+                {showHuman ? (
+                  <HumanScaleReference heightMm={humanHeightMm} scale={scale} />
+                ) : null}
                 <div className="relative flex flex-col items-center gap-2">
                   <CarGraphic
                     car={car2}
@@ -700,6 +720,8 @@ export function ComparisonCanvas({
                         car={car2}
                         color={CAR2_COLOR}
                         scale={scale}
+                        showSpeedBump={false}
+                        lane={1}
                       />
                     </div>
                   ) : null}

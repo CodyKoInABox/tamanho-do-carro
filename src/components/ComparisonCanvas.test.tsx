@@ -244,8 +244,17 @@ describe('ComparisonCanvas', () => {
     expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Lado a lado' }))
-    expect(screen.getByTestId('side-by-side-layer')).toBeInTheDocument()
-    expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
+    const sideBySide = screen.getByTestId('side-by-side-layer')
+    expect(sideBySide).toBeInTheDocument()
+    expect(
+      within(sideBySide).getByTestId('human-scale-reference'),
+    ).toBeInTheDocument()
+    // Person sits between the two cars in Lado a lado.
+    expect(sideBySide.children).toHaveLength(3)
+    expect(sideBySide.children[1]).toHaveAttribute(
+      'data-testid',
+      'human-scale-reference',
+    )
   })
 
   it('toggles wheelbase and ground-clearance overlays in Lateral view only', async () => {
@@ -264,7 +273,8 @@ describe('ComparisonCanvas', () => {
     expect(overlays).toHaveLength(2)
     expect(screen.getAllByTestId('wheelbase-callout')).toHaveLength(2)
     expect(screen.getAllByTestId('ground-clearance-callout')).toHaveLength(2)
-    expect(screen.getAllByTestId('speed-bump-reference')).toHaveLength(2)
+    // One shared lombada gauge in overlay mode to avoid stacked labels.
+    expect(screen.getAllByTestId('speed-bump-reference')).toHaveLength(1)
 
     const viewGroup = screen.getByRole('group', { name: 'Vista' })
     await user.click(within(viewGroup).getByRole('button', { name: 'Frontal' }))
