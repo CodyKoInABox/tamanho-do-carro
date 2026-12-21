@@ -163,6 +163,16 @@ describe('GarageFitChecker', () => {
     expect(screen.getByTestId('roof-portal-diagram')).toBeInTheDocument()
   })
 
+  it('renderiza o Simulador de Baliza na Rua abaixo do teto', () => {
+    render(<GarageFitChecker car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.getByTestId('parallel-parking-card')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Simulador de Baliza na Rua' }),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('parallel-parking-diagram')).toBeInTheDocument()
+  })
+
   it('copia o link desta vaga com tab=garagem e dimensões', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)
