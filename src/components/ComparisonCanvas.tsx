@@ -4,6 +4,7 @@ import {
   Download,
   ParkingSquare,
   Ruler,
+  Share2,
   User,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -35,6 +36,7 @@ import {
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
 import { HumanScaleReference } from './HumanScaleReference'
+import { SocialShareModal } from './SocialShareModal'
 import { WheelbaseClearanceOverlay } from './WheelbaseClearanceOverlay'
 
 export type ComparisonMode = 'overlay' | 'side-by-side'
@@ -459,6 +461,7 @@ export function ComparisonCanvas({
   const [visualMode, setVisualMode] = useState<VisualDisplayMode>('auto')
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
+  const [socialShareOpen, setSocialShareOpen] = useState(false)
 
   const hasAnyPhoto =
     hasPhotoForView(car1, view) || hasPhotoForView(car2, view)
@@ -614,6 +617,16 @@ export function ComparisonCanvas({
           >
             <Download className="size-4" aria-hidden="true" />
             {exporting ? 'Gerando…' : 'Baixar PNG'}
+          </button>
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+            onClick={() => setSocialShareOpen(true)}
+            data-testid="open-social-share"
+            aria-label="Abrir card WhatsApp ou Stories"
+          >
+            <Share2 className="size-4" aria-hidden="true" />
+            Card WhatsApp
           </button>
         </div>
 
@@ -1063,6 +1076,13 @@ export function ComparisonCanvas({
           </span>
         </div>
       </div>
+
+      <SocialShareModal
+        open={socialShareOpen}
+        onClose={() => setSocialShareOpen(false)}
+        carA={car1}
+        carB={car2}
+      />
     </section>
   )
 }
