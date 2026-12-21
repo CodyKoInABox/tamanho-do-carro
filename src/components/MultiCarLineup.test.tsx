@@ -1,12 +1,26 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { getCarById } from '../data/cars'
 import { lineupPresets } from '../data/presets'
 import { getCarGraphicSizePx } from '../lib/carGraphic'
 import { lineupPixelsPerMm } from '../lib/lineupScale'
 import { MultiCarLineup } from './MultiCarLineup'
+
+const downloadLineupImage = vi.hoisted(() =>
+  vi.fn().mockResolvedValue('png' as const),
+)
+
+vi.mock('../lib/exportComparisonImage', async () => {
+  const actual = await vi.importActual<
+    typeof import('../lib/exportComparisonImage')
+  >('../lib/exportComparisonImage')
+  return {
+    ...actual,
+    downloadLineupImage,
+  }
+})
 
 const dolphinMini = getCarById('byd-dolphin-mini')!
 const yuanPro = getCarById('byd-yuan-pro')!
@@ -171,6 +185,55 @@ describe('MultiCarLineup', () => {
     const firstAfter = screen.getByTestId('lineup-slot-0')
     expect(within(firstAfter).getByText(/BYD Yuan Pro/)).toBeInTheDocument()
   })
+
+  it('exposes Copiar link and Baixar PNG controls', async () => {
+    const user = userEvent.setup()
+    const onCopyLink = vi.fn().mockResolvedValue(undefined)
+    downloadLineupImage.mockClear()
+    downloadLineupImage.mockResolvedValue('png')
+
+    render(
+      <MultiCarLineup
+        onCopyLink={onCopyLink}
+        carIds={[dolphinMini.id, yuanPro.id, haval.id]}
+      />,
+    )
+
+    expect(screen.getByTestId('lineup-share-actions')).toBeInTheDocument()
+    await user.click(screen.getByTestId('lineup-copy-link'))
+    expect(onCopyLink).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Link copiado!')).toBeInTheDocument()
+
+    const download = screen.getByTestId('lineup-download-png')
+    expect(download).toHaveTextContent('Baixar PNG')
+    await user.click(download)
+    expect(downloadLineupImage).toHaveBeenCalledTimes(1)
+    expect(downloadLineupImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        view: 'side',
+        layout: 'side-by-side',
+        cars: expect.arrayContaining([
+          expect.objectContaining({ id: dolphinMini.id }),
+          expect.objectContaining({ id: yuanPro.id }),
+          expect.objectContaining({ id: haval.id }),
+        ]),
+      }),
+    )
+  })
+
+  it('calls onCompareFirstTwo with the first two lineup cars', async () => {
+    const user = userEvent.setup()
+    const onCompareFirstTwo = vi.fn()
+    render(
+      <MultiCarLineup
+        carIds={['toyota-hilux', 'byd-shark', 'jeep-compass']}
+        onCompareFirstTwo={onCompareFirstTwo}
+      />,
+    )
+
+    await user.click(screen.getByTestId('lineup-compare-first-two'))
+    expect(onCompareFirstTwo).toHaveBeenCalledWith('toyota-hilux', 'byd-shark')
+  })
 })
 
 describe('App lineup tab', () => {
@@ -183,6 +246,7 @@ describe('App lineup tab', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/')
     window.localStorage.clear()
+    vi.restoreAllMocks()
   })
 
   it('switches to the Linha (até 4) tab from the main navigation', async () => {
@@ -200,5 +264,99 @@ describe('App lineup tab', () => {
       screen.getByRole('heading', { name: 'Linha comparativa' }),
     ).toBeInTheDocument()
     expect(screen.queryByTestId('comparison-canvas')).not.toBeInTheDocument()
+    expect(window.location.search).toContain('tab=linha')
+    expect(window.location.search).toContain('cars=')
+  })
+
+  it('opens Linha with exact cars from ?tab=linha&cars=…', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/?tab=linha&cars=toyota-hilux,byd-shark,jeep-compass&lview=front&llayout=stacked',
+    )
+    render(<App />)
+
+    expect(screen.getByTestId('tab-lineup')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(screen.getByTestId('multi-car-lineup')).toBeInTheDocument()
+    expect(screen.getByTestId('lineup-stage')).toHaveAttribute(
+      'data-car-count',
+      '3',
+    )
+    expect(screen.getByTestId('lineup-stage')).toHaveAttribute(
+      'data-view',
+      'front',
+    )
+    expect(screen.getByTestId('lineup-stage')).toHaveAttribute(
+      'data-layout',
+      'stacked-rear',
+    )
+    expect(
+      within(screen.getByTestId('lineup-slot-0')).getByText(/Toyota Hilux/),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('lineup-slot-1')).getByText(/BYD Shark/),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('lineup-slot-2')).getByText(/Jeep Compass/),
+    ).toBeInTheDocument()
+  })
+
+  it('copies a lineup share link and exports PNG from the Linha tab', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    })
+    downloadLineupImage.mockClear()
+    downloadLineupImage.mockResolvedValue('png')
+
+    window.history.replaceState(
+      null,
+      '',
+      '/?tab=linha&cars=byd-dolphin-mini,renault-kwid,gwm-haval-h6&lview=side&llayout=row',
+    )
+    render(<App />)
+
+    await user.click(screen.getByTestId('lineup-copy-link'))
+    expect(writeText).toHaveBeenCalled()
+    const copied = String(writeText.mock.calls[0]![0])
+    expect(copied).toContain('tab=linha')
+    expect(copied).toContain('cars=byd-dolphin-mini')
+    expect(copied).toContain('renault-kwid')
+    expect(screen.getByText('Link copiado!')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('lineup-download-png'))
+    expect(downloadLineupImage).toHaveBeenCalled()
+  })
+
+  it('loads the first two lineup cars into Comparar via Comparar esses 2', async () => {
+    const user = userEvent.setup()
+    window.history.replaceState(
+      null,
+      '',
+      '/?tab=linha&cars=toyota-hilux,byd-shark,jeep-compass&lview=side&llayout=row',
+    )
+    render(<App />)
+
+    await user.click(screen.getByTestId('lineup-compare-first-two'))
+
+    expect(screen.getByTestId('tab-compare')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    const canvas = screen.getByTestId('comparison-canvas')
+    expect(
+      within(canvas).getByText(/Carro 1 · Toyota Hilux/),
+    ).toBeInTheDocument()
+    expect(
+      within(canvas).getByText(/Carro 2 · BYD Shark/),
+    ).toBeInTheDocument()
+    expect(window.location.search).toContain('c1=toyota-hilux')
+    expect(window.location.search).toContain('c2=byd-shark')
+    expect(window.location.search).not.toContain('tab=')
   })
 })

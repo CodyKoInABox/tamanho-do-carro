@@ -8,7 +8,10 @@ import {
 } from './components/ComparisonCanvas'
 import { GarageFitChecker } from './components/GarageFitChecker'
 import { MinhaGaragem } from './components/MinhaGaragem'
-import { MultiCarLineup } from './components/MultiCarLineup'
+import {
+  MultiCarLineup,
+  type LineupLayout,
+} from './components/MultiCarLineup'
 import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
@@ -24,11 +27,16 @@ import {
 } from './lib/garageStorage'
 import { initTheme, toggleTheme, type Theme } from './lib/theme'
 import {
+  appModeToTab,
+  appTabToMode,
+  buildLineupShareableUrl,
   buildShareableUrl,
-  parseComparisonState,
+  lineupLayoutFromParam,
+  lineupLayoutToParam,
+  parseAppState,
   pickRandomCarPair,
-  syncComparisonUrl,
-  type ComparisonUrlState,
+  syncAppUrl,
+  type AppUrlState,
 } from './lib/urlState'
 import type { CarModel } from './types/car'
 
@@ -50,20 +58,29 @@ function matchingPresetId(car1Id: string, car2Id: string): string | null {
   return match?.id ?? null
 }
 
-function readInitialState(): ComparisonUrlState {
+function readInitialState(): AppUrlState {
   if (typeof window === 'undefined') {
-    return parseComparisonState('')
+    return parseAppState('')
   }
-  return parseComparisonState(window.location.search)
+  return parseAppState(window.location.search)
 }
 
 function App() {
   const initial = useMemo(() => readInitialState(), [])
-  const [car1Id, setCar1Id] = useState(initial.car1Id)
-  const [car2Id, setCar2Id] = useState(initial.car2Id)
-  const [view, setView] = useState<CarView>(initial.view)
-  const [mode, setMode] = useState<ComparisonMode>(initial.mode)
-  const [appMode, setAppMode] = useState<AppMode>('compare')
+  const [car1Id, setCar1Id] = useState(initial.comparison.car1Id)
+  const [car2Id, setCar2Id] = useState(initial.comparison.car2Id)
+  const [view, setView] = useState<CarView>(initial.comparison.view)
+  const [mode, setMode] = useState<ComparisonMode>(initial.comparison.mode)
+  const [appMode, setAppMode] = useState<AppMode>(() =>
+    appTabToMode(initial.tab),
+  )
+  const [lineupCarIds, setLineupCarIds] = useState<string[]>(
+    () => initial.lineup.carIds,
+  )
+  const [lineupView, setLineupView] = useState<CarView>(initial.lineup.view)
+  const [lineupLayout, setLineupLayout] = useState<LineupLayout>(() =>
+    lineupLayoutFromParam(initial.lineup.layout),
+  )
   const [theme, setThemeState] = useState<Theme>(() => initTheme())
   const [savedCarIds, setSavedCarIds] = useState<string[]>(() =>
     loadSavedCarIds(),
@@ -77,8 +94,25 @@ function App() {
   const activePreset = comparisonPresets.find((p) => p.id === activePresetId)
 
   useEffect(() => {
-    syncComparisonUrl({ car1Id, car2Id, view, mode })
-  }, [car1Id, car2Id, view, mode])
+    syncAppUrl({
+      tab: appModeToTab(appMode),
+      comparison: { car1Id, car2Id, view, mode },
+      lineup: {
+        carIds: lineupCarIds,
+        view: lineupView,
+        layout: lineupLayoutToParam(lineupLayout),
+      },
+    })
+  }, [
+    appMode,
+    car1Id,
+    car2Id,
+    view,
+    mode,
+    lineupCarIds,
+    lineupView,
+    lineupLayout,
+  ])
 
   function rememberComparison(next1: string, next2: string) {
     if (!getCarById(next1) || !getCarById(next2) || next1 === next2) return
@@ -161,6 +195,26 @@ function App() {
     window.prompt('Copie o link da comparação:', url)
   }
 
+  async function copyLineupShareLink() {
+    const url = buildLineupShareableUrl({
+      carIds: lineupCarIds,
+      view: lineupView,
+      layout: lineupLayoutToParam(lineupLayout),
+    })
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url)
+      return
+    }
+    window.prompt('Copie o link da linha:', url)
+  }
+
+  function compareLineupFirstTwo(next1: string, next2: string) {
+    setCar1Id(next1)
+    setCar2Id(next2)
+    rememberComparison(next1, next2)
+    setAppMode('compare')
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-[var(--color-border)] bg-[color-mix(in_oklab,var(--color-surface)_82%,transparent)] backdrop-blur-md">
@@ -236,7 +290,16 @@ function App() {
           />
         ) : appMode === 'lineup' ? (
           <div className="animate-fade-up-delay flex flex-1 flex-col">
-            <MultiCarLineup />
+            <MultiCarLineup
+              carIds={lineupCarIds}
+              onCarIdsChange={setLineupCarIds}
+              view={lineupView}
+              onViewChange={setLineupView}
+              layout={lineupLayout}
+              onLayoutChange={setLineupLayout}
+              onCopyLink={copyLineupShareLink}
+              onCompareFirstTwo={compareLineupFirstTwo}
+            />
           </div>
         ) : (
           <section
