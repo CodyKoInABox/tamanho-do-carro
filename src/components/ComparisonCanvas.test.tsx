@@ -11,6 +11,18 @@ const downloadComparisonImage = vi.hoisted(() =>
   vi.fn(async () => 'png' as const),
 )
 
+const renderSocialShareCard = vi.hoisted(() =>
+  vi.fn(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1200
+    canvas.height = 675
+    canvas.toBlob = ((callback: BlobCallback) => {
+      callback(new Blob(['png'], { type: 'image/png' }))
+    }) as typeof canvas.toBlob
+    return canvas
+  }),
+)
+
 vi.mock('../lib/exportComparisonImage', async () => {
   const actual = await vi.importActual<
     typeof import('../lib/exportComparisonImage')
@@ -18,6 +30,16 @@ vi.mock('../lib/exportComparisonImage', async () => {
   return {
     ...actual,
     downloadComparisonImage,
+  }
+})
+
+vi.mock('../lib/socialShareCard', async () => {
+  const actual = await vi.importActual<typeof import('../lib/socialShareCard')>(
+    '../lib/socialShareCard',
+  )
+  return {
+    ...actual,
+    renderSocialShareCard,
   }
 })
 
@@ -287,6 +309,21 @@ describe('ComparisonCanvas', () => {
         showWheelbaseClearance: false,
       }),
     )
+  })
+
+  it('exposes a Card WhatsApp control that opens the social share modal', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const button = screen.getByTestId('open-social-share')
+    expect(button).toHaveTextContent('Card WhatsApp')
+    expect(screen.getByTestId('social-share-modal')).not.toHaveAttribute('open')
+
+    await user.click(button)
+    expect(screen.getByTestId('social-share-modal')).toHaveAttribute('open')
+    expect(
+      screen.getByRole('dialog', { name: 'Card WhatsApp / Stories' }),
+    ).toBeInTheDocument()
   })
 
   it('toggles the Pessoa silhouette and switches 1,60 m / 1,75 m / 1,90 m heights', async () => {
