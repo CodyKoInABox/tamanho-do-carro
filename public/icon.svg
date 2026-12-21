@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none" role="img" aria-label="Tamanho do Carro">
+  <!-- Dark slate rounded tile -->
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <!-- Subtle inner rim -->
+  <rect x="28" y="28" width="456" height="456" rx="92" stroke="#1e293b" stroke-width="8" fill="none"/>
+
+  <!-- Back car (amber) — slightly offset -->
+  <g transform="translate(56 28)">
+    <path
+      d="M118 268h268l-22-78a32 32 0 0 0-30-21H170a32 32 0 0 0-30 21l-22 78Z"
+      fill="#c2410c"
+      opacity="0.92"
+    />
+    <path
+      d="M140 268h224v36a22 22 0 0 1-22 22H162a22 22 0 0 1-22-22v-36Z"
+      fill="#9a3412"
+    />
+    <circle cx="178" cy="308" r="28" fill="#0f172a"/>
+    <circle cx="178" cy="308" r="12" fill="#fbbf24"/>
+    <circle cx="326" cy="308" r="28" fill="#0f172a"/>
+    <circle cx="326" cy="308" r="12" fill="#fbbf24"/>
+    <path d="M188 188h128" stroke="#fdba74" stroke-width="14" stroke-linecap="round"/>
+  </g>
+
+  <!-- Front car (emerald) — overlapping -->
+  <g transform="translate(-28 -12)">
+    <path
+      d="M118 268h268l-22-78a32 32 0 0 0-30-21H170a32 32 0 0 0-30 21l-22 78Z"
+      fill="#0f766e"
+    />
+    <path
+      d="M140 268h224v36a22 22 0 0 1-22 22H162a22 22 0 0 1-22-22v-36Z"
+      fill="#115e59"
+    />
+    <circle cx="178" cy="308" r="28" fill="#0f172a"/>
+    <circle cx="178" cy="308" r="12" fill="#5eead4"/>
+    <circle cx="326" cy="308" r="28" fill="#0f172a"/>
+    <circle cx="326" cy="308" r="12" fill="#5eead4"/>
+    <path d="M188 188h128" stroke="#99f6e4" stroke-width="14" stroke-linecap="round"/>
+  </g>
+</svg>

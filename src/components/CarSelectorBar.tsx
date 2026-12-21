@@ -25,6 +25,9 @@ export interface CarSelectorBarProps {
   onCalibratePhoto?: (carId: string) => void
   /** Car IDs that currently have any local calibrated photo. */
   localPhotoCarIds?: readonly string[]
+  /** Optional controlled picker slot (1 = Carro A, 2 = Carro B). */
+  pickerSlot?: 1 | 2 | null
+  onPickerSlotChange?: (slot: 1 | 2 | null) => void
   className?: string
 }
 
@@ -160,9 +163,22 @@ export function CarSelectorBar({
   onToggleSaved,
   onCalibratePhoto,
   localPhotoCarIds = [],
+  pickerSlot: controlledPickerSlot,
+  onPickerSlotChange,
   className,
 }: CarSelectorBarProps) {
-  const [pickerSlot, setPickerSlot] = useState<PickerSlot>(null)
+  const [internalPickerSlot, setInternalPickerSlot] =
+    useState<PickerSlot>(null)
+  const isPickerControlled = onPickerSlotChange !== undefined
+  const pickerSlot = isPickerControlled
+    ? (controlledPickerSlot ?? null)
+    : internalPickerSlot
+
+  function setPickerSlot(slot: PickerSlot) {
+    if (isPickerControlled) onPickerSlotChange?.(slot)
+    else setInternalPickerSlot(slot)
+  }
+
   const [copied, setCopied] = useState(false)
   const localPhotoSet = new Set(localPhotoCarIds)
 
