@@ -1,9 +1,24 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach, vi } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 
 afterEach(() => {
   cleanup()
+})
+
+// Quiet default: never hit the real Wikipedia API from component tests.
+// Individual wikiPhoto unit tests stub `fetch` themselves.
+beforeEach(() => {
+  if (!vi.isMockFunction(globalThis.fetch)) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: async () => ({}),
+      }),
+    )
+  }
 })
 
 // jsdom does not implement the HTMLDialogElement modal API yet.

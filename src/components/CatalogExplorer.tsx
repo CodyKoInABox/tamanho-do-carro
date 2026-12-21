@@ -1,6 +1,13 @@
 import { ArrowDownAZ, Search } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { cars } from '../data/cars'
+import { useCarReferencePhoto } from '../hooks/useCarReferencePhoto'
 import {
   listBrands,
   searchCars,
@@ -16,6 +23,7 @@ import {
   SORT_OPTIONS,
 } from '../lib/labels'
 import type { BodyType, CarModel, Powertrain } from '../types/car'
+import { CarGraphic } from './CarGraphic'
 import { SaveCarButton } from './SaveCarButton'
 
 export interface CatalogExplorerProps {
@@ -579,56 +587,154 @@ function CatalogCard({
 }) {
   return (
     <article
-      className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+      className="flex flex-col gap-3 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]"
       data-testid={`catalog-card-${car.id}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <h2 className="font-display text-base font-semibold text-[var(--color-ink)]">
-            {car.brand} {car.model}
-          </h2>
-          <p className="text-xs text-[var(--color-muted)]">
-            {formatYearRange(car.yearStart, car.yearEnd)} · {car.generation}
-          </p>
-          <BadgeRow car={car} />
+      <CatalogCardPhoto car={car} />
+
+      <div className="flex flex-col gap-3 px-4 pb-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <h2 className="font-display text-base font-semibold text-[var(--color-ink)]">
+              {car.brand} {car.model}
+            </h2>
+            <p className="text-xs text-[var(--color-muted)]">
+              {formatYearRange(car.yearStart, car.yearEnd)} · {car.generation}
+            </p>
+            <BadgeRow car={car} />
+          </div>
+          {onToggleSaved ? (
+            <SaveCarButton
+              carId={car.id}
+              carLabel={`${car.brand} ${car.model}`}
+              saved={Boolean(saved)}
+              onToggle={onToggleSaved}
+              compact
+              testId={`save-car-catalog-${car.id}-card-header`}
+            />
+          ) : null}
         </div>
-        {onToggleSaved ? (
-          <SaveCarButton
-            carId={car.id}
-            carLabel={`${car.brand} ${car.model}`}
-            saved={Boolean(saved)}
-            onToggle={onToggleSaved}
-            compact
-            testId={`save-car-catalog-${car.id}-card-header`}
+
+        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+          <Spec
+            label="Comprimento"
+            value={formatLinearMm(car.dimensions.lengthMm, 'mm')}
           />
-        ) : null}
+          <Spec
+            label="Largura"
+            value={formatLinearMm(car.dimensions.widthMm, 'mm')}
+          />
+          <Spec
+            label="Altura"
+            value={formatLinearMm(car.dimensions.heightMm, 'mm')}
+          />
+          <Spec
+            label="Entre-eixos"
+            value={formatLinearMm(car.dimensions.wheelbaseMm, 'mm')}
+          />
+          <Spec
+            label="Porta-malas"
+            value={formatOptionalNumber(car.dimensions.trunkLiters, 'L')}
+          />
+          <Spec
+            label="Peso"
+            value={formatOptionalNumber(car.dimensions.curbWeightKg, 'kg')}
+          />
+        </dl>
+
+        <ActionButtons
+          car={car}
+          onUseAsCar1={onUseAsCar1}
+          onUseAsCar2={onUseAsCar2}
+          testIdSuffix="card"
+        />
       </div>
-
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-        <Spec label="Comprimento" value={formatLinearMm(car.dimensions.lengthMm, 'mm')} />
-        <Spec label="Largura" value={formatLinearMm(car.dimensions.widthMm, 'mm')} />
-        <Spec label="Altura" value={formatLinearMm(car.dimensions.heightMm, 'mm')} />
-        <Spec
-          label="Entre-eixos"
-          value={formatLinearMm(car.dimensions.wheelbaseMm, 'mm')}
-        />
-        <Spec
-          label="Porta-malas"
-          value={formatOptionalNumber(car.dimensions.trunkLiters, 'L')}
-        />
-        <Spec
-          label="Peso"
-          value={formatOptionalNumber(car.dimensions.curbWeightKg, 'kg')}
-        />
-      </dl>
-
-      <ActionButtons
-        car={car}
-        onUseAsCar1={onUseAsCar1}
-        onUseAsCar2={onUseAsCar2}
-        testIdSuffix="card"
-      />
     </article>
+  )
+}
+
+/**
+ * Lazy Wikimedia thumbnail for catalog cards. Only fetches once the card
+ * scrolls into view (IntersectionObserver); falls back to the proportional SVG.
+ */
+function CatalogCardPhoto({ car }: { car: CarModel }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [inView, setInView] = useState(false)
+  const [imgFailed, setImgFailed] = useState(false)
+  const { photo, loading } = useCarReferencePhoto(car.id, { enabled: inView })
+  const silhouetteScale = 200 / Math.max(car.dimensions.lengthMm, 1)
+  const showPhoto = Boolean(photo?.imageUrl) && !imgFailed
+
+  useEffect(() => {
+    const node = rootRef.current
+    if (!node) return
+
+    // jsdom / SSR: keep silhouette-only until a real observer is available.
+    if (typeof IntersectionObserver === 'undefined') {
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setInView(true)
+            observer.disconnect()
+            break
+          }
+        }
+      },
+      { rootMargin: '120px 0px', threshold: 0.01 },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative aspect-[16/9] overflow-hidden bg-[color-mix(in_oklab,var(--color-grid)_70%,transparent)]"
+      data-testid={`catalog-card-photo-${car.id}`}
+      data-in-view={inView ? 'true' : 'false'}
+    >
+      {loading && !showPhoto ? (
+        <div
+          className="absolute inset-0 animate-pulse bg-[color-mix(in_oklab,var(--color-border)_50%,transparent)]"
+          aria-hidden="true"
+        />
+      ) : null}
+
+      {showPhoto ? (
+        <img
+          src={photo!.imageUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          loading="lazy"
+          decoding="async"
+          onError={() => setImgFailed(true)}
+          data-testid={`catalog-card-photo-img-${car.id}`}
+        />
+      ) : (
+        <div
+          className="absolute inset-0 flex items-end justify-center px-6 pb-4 pt-8"
+          data-testid={`catalog-card-silhouette-${car.id}`}
+        >
+          <CarGraphic
+            car={car}
+            view="side"
+            scale={silhouetteScale}
+            color={car.visual.defaultColor}
+            opacity={0.95}
+            label={`Silhueta de ${car.brand} ${car.model}`}
+          />
+        </div>
+      )}
+
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--color-surface)] to-transparent"
+        aria-hidden="true"
+      />
+    </div>
   )
 }
 
