@@ -1,37 +1,86 @@
-import { ArrowLeftRight, CarFront } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { ComparisonCanvas } from './components/ComparisonCanvas'
+import { CarFront } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { CarSelectorBar } from './components/CarSelectorBar'
+import {
+  ComparisonCanvas,
+  type ComparisonMode,
+} from './components/ComparisonCanvas'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
+import type { CarView } from './lib/carGraphic'
+import {
+  buildShareableUrl,
+  parseComparisonState,
+  pickRandomCarPair,
+  syncComparisonUrl,
+  type ComparisonUrlState,
+} from './lib/urlState'
 import type { CarModel } from './types/car'
 
-function resolvePresetCars(carIds: [string, string]): [CarModel, CarModel] | null {
-  const a = getCarById(carIds[0])
-  const b = getCarById(carIds[1])
+function resolvePair(car1Id: string, car2Id: string): [CarModel, CarModel] | null {
+  const a = getCarById(car1Id)
+  const b = getCarById(car2Id)
   if (!a || !b) return null
   return [a, b]
 }
 
+function matchingPresetId(car1Id: string, car2Id: string): string | null {
+  const match = comparisonPresets.find(
+    (preset) =>
+      (preset.carIds[0] === car1Id && preset.carIds[1] === car2Id) ||
+      (preset.carIds[0] === car2Id && preset.carIds[1] === car1Id),
+  )
+  return match?.id ?? null
+}
+
+function readInitialState(): ComparisonUrlState {
+  if (typeof window === 'undefined') {
+    return parseComparisonState('')
+  }
+  return parseComparisonState(window.location.search)
+}
+
 function App() {
-  const defaultPreset = comparisonPresets[0]
-  const [activePresetId, setActivePresetId] = useState(defaultPreset.id)
-  const [carIds, setCarIds] = useState<[string, string]>([
-    ...defaultPreset.carIds,
-  ])
+  const initial = useMemo(() => readInitialState(), [])
+  const [car1Id, setCar1Id] = useState(initial.car1Id)
+  const [car2Id, setCar2Id] = useState(initial.car2Id)
+  const [view, setView] = useState<CarView>(initial.view)
+  const [mode, setMode] = useState<ComparisonMode>(initial.mode)
 
-  const pair = useMemo(() => resolvePresetCars(carIds), [carIds])
-
+  const pair = useMemo(() => resolvePair(car1Id, car2Id), [car1Id, car2Id])
+  const activePresetId = matchingPresetId(car1Id, car2Id)
   const activePreset = comparisonPresets.find((p) => p.id === activePresetId)
+
+  useEffect(() => {
+    syncComparisonUrl({ car1Id, car2Id, view, mode })
+  }, [car1Id, car2Id, view, mode])
 
   function applyPreset(presetId: string) {
     const preset = comparisonPresets.find((p) => p.id === presetId)
     if (!preset) return
-    setActivePresetId(preset.id)
-    setCarIds([...preset.carIds])
+    setCar1Id(preset.carIds[0])
+    setCar2Id(preset.carIds[1])
   }
 
   function swapCars() {
-    setCarIds(([a, b]) => [b, a])
+    setCar1Id(car2Id)
+    setCar2Id(car1Id)
+  }
+
+  function pickRandom() {
+    const [next1, next2] = pickRandomCarPair()
+    setCar1Id(next1)
+    setCar2Id(next2)
+  }
+
+  async function copyShareLink() {
+    const url = buildShareableUrl({ car1Id, car2Id, view, mode })
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url)
+      return
+    }
+    // Fallback for environments without the Clipboard API.
+    window.prompt('Copie o link da comparação:', url)
   }
 
   return (
@@ -60,29 +109,18 @@ function App() {
           aria-labelledby="comparacao-titulo"
           className="animate-fade-up-delay flex flex-1 flex-col gap-6"
         >
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h1
-                id="comparacao-titulo"
-                className="font-display text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl"
-              >
-                Comparação visual
-              </h1>
-              <p className="mt-3 max-w-2xl text-base text-[var(--color-muted)] sm:text-lg">
-                Sobreponha ou coloque lado a lado em escala real — comprimento,
-                largura e altura fiéis aos milímetros oficiais do mercado
-                brasileiro.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={swapCars}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
-              aria-label="Inverter carros da comparação"
+          <div>
+            <h1
+              id="comparacao-titulo"
+              className="font-display text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl"
             >
-              <ArrowLeftRight className="size-4" aria-hidden="true" />
-              Inverter
-            </button>
+              Comparação visual
+            </h1>
+            <p className="mt-3 max-w-2xl text-base text-[var(--color-muted)] sm:text-lg">
+              Sobreponha ou coloque lado a lado em escala real — comprimento,
+              largura e altura fiéis aos milímetros oficiais do mercado
+              brasileiro.
+            </p>
           </div>
 
           <div>
@@ -121,7 +159,25 @@ function App() {
           </div>
 
           {pair ? (
-            <ComparisonCanvas car1={pair[0]} car2={pair[1]} />
+            <>
+              <CarSelectorBar
+                car1={pair[0]}
+                car2={pair[1]}
+                onChangeCar1={setCar1Id}
+                onChangeCar2={setCar2Id}
+                onSwap={swapCars}
+                onRandom={pickRandom}
+                onCopyLink={copyShareLink}
+              />
+              <ComparisonCanvas
+                car1={pair[0]}
+                car2={pair[1]}
+                view={view}
+                onViewChange={setView}
+                mode={mode}
+                onModeChange={setMode}
+              />
+            </>
           ) : (
             <p className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-8 text-center text-sm text-[var(--color-muted)]">
               Não foi possível carregar os modelos selecionados.

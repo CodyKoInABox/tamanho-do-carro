@@ -1,11 +1,16 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { comparisonPresets } from './data/presets'
 
+afterEach(() => {
+  window.history.replaceState(null, '', '/')
+  vi.restoreAllMocks()
+})
+
 describe('App', () => {
-  it('renderiza o shell com a marca e o canvas de comparação', () => {
+  it('renderiza o shell com a marca, seletor e o canvas de comparação', () => {
     render(<App />)
 
     expect(
@@ -14,11 +19,38 @@ describe('App', () => {
     expect(
       screen.getByRole('heading', { name: 'Comparação visual' }),
     ).toBeInTheDocument()
+    expect(screen.getByTestId('car-selector-bar')).toBeInTheDocument()
     expect(screen.getByTestId('comparison-canvas')).toBeInTheDocument()
     expect(
       screen.getByText(/Carro 1 · BYD Dolphin Mini/),
     ).toBeInTheDocument()
     expect(screen.getByText(/Carro 2 · Renault Kwid/)).toBeInTheDocument()
+  })
+
+  it('inicializa a partir da URL e sincroniza view/mode', async () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/?c1=toyota-hilux&c2=byd-shark&view=front&mode=side-by-side',
+    )
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(screen.getByText(/Carro 1 · Toyota Hilux/)).toBeInTheDocument()
+    expect(screen.getByText(/Carro 2 · BYD Shark/)).toBeInTheDocument()
+    expect(screen.getByTestId('comparison-stage')).toHaveAttribute(
+      'data-view',
+      'front',
+    )
+    expect(screen.getByTestId('comparison-stage')).toHaveAttribute(
+      'data-mode',
+      'side-by-side',
+    )
+
+    const canvas = screen.getByTestId('comparison-canvas')
+    await user.click(within(canvas).getByRole('button', { name: 'Lateral' }))
+    expect(window.location.search).toContain('view=side')
+    expect(window.location.search).toContain('c1=toyota-hilux')
   })
 
   it('troca o preset ativo pelos chips curados', async () => {
@@ -35,9 +67,10 @@ describe('App', () => {
       screen.getByText(new RegExp(`Carro 2 · Toyota Corolla Cross`)),
     ).toBeInTheDocument()
     expect(screen.getByText(second.description)).toBeInTheDocument()
+    expect(window.location.search).toContain('c1=gwm-haval-h6')
   })
 
-  it('inverte os carros com o botão Inverter', async () => {
+  it('inverte os carros com o botão Inverter e atualiza a URL', async () => {
     const user = userEvent.setup()
     render(<App />)
 
@@ -47,6 +80,44 @@ describe('App', () => {
 
     expect(screen.getByText(/Carro 1 · Renault Kwid/)).toBeInTheDocument()
     expect(screen.getByText(/Carro 2 · BYD Dolphin Mini/)).toBeInTheDocument()
+    expect(window.location.search).toContain('c1=renault-kwid')
+    expect(window.location.search).toContain('c2=byd-dolphin-mini')
+  })
+
+  it('copia o link compartilhável para a área de transferência', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    })
+
+    render(<App />)
+    await user.click(screen.getByTestId('copy-link-button'))
+
+    expect(writeText).toHaveBeenCalled()
+    const copied = String(writeText.mock.calls[0][0])
+    expect(copied).toContain('c1=byd-dolphin-mini')
+    expect(copied).toContain('c2=renault-kwid')
+    expect(screen.getByText('Link copiado!')).toBeInTheDocument()
+  })
+
+  it('abre o seletor, filtra e atualiza a comparação', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Trocar Carro 1: BYD Dolphin Mini',
+      }),
+    )
+
+    await user.type(screen.getByTestId('car-picker-search'), 'hilux')
+    await user.click(screen.getByTestId('car-option-toyota-hilux'))
+
+    expect(screen.getByText(/Carro 1 · Toyota Hilux/)).toBeInTheDocument()
+    expect(screen.getByText(/Carro 2 · Renault Kwid/)).toBeInTheDocument()
+    expect(window.location.search).toContain('c1=toyota-hilux')
   })
 
   it('expõe os controles de vista e modo no canvas', async () => {
@@ -67,5 +138,7 @@ describe('App', () => {
       'data-mode',
       'side-by-side',
     )
+    expect(window.location.search).toContain('view=front')
+    expect(window.location.search).toContain('mode=side-by-side')
   })
 })

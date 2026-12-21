@@ -35,6 +35,9 @@ export interface ComparisonCanvasProps {
   /** Optional controlled view; defaults to side. */
   view?: CarView
   onViewChange?: (view: CarView) => void
+  /** Optional controlled mode; defaults to overlay. */
+  mode?: ComparisonMode
+  onModeChange?: (mode: ComparisonMode) => void
   className?: string
 }
 
@@ -230,6 +233,8 @@ export function ComparisonCanvas({
   car2,
   view: controlledView,
   onViewChange,
+  mode: controlledMode,
+  onModeChange,
   className,
 }: ComparisonCanvasProps) {
   const [internalView, setInternalView] = useState<CarView>('side')
@@ -239,7 +244,13 @@ export function ComparisonCanvas({
     if (controlledView === undefined) setInternalView(next)
   }
 
-  const [mode, setMode] = useState<ComparisonMode>('overlay')
+  const [internalMode, setInternalMode] = useState<ComparisonMode>('overlay')
+  const mode = controlledMode ?? internalMode
+  const setMode = (next: ComparisonMode) => {
+    onModeChange?.(next)
+    if (controlledMode === undefined) setInternalMode(next)
+  }
+
   const [alignment, setAlignment] = useState<OverlayAlignment>('rear')
   const [opacity, setOpacity] = useState(0.55)
   const [frontCar, setFrontCar] = useState<1 | 2>(2)
