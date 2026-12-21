@@ -22,6 +22,13 @@ import { WheelbaseClearanceOverlay } from './WheelbaseClearanceOverlay'
 
 export type ComparisonMode = 'overlay' | 'side-by-side'
 export type OverlayAlignment = 'rear' | 'center' | 'front'
+/** Auto uses cutout photos when available; Silhueta forces SVG profiles. */
+export type VisualDisplayMode = 'auto' | 'silhouette'
+
+const VISUAL_OPTIONS: { id: VisualDisplayMode; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'silhouette', label: 'Silhueta' },
+]
 
 export const CAR1_COLOR = '#0f766e'
 export const CAR2_COLOR = '#c2410c'
@@ -241,15 +248,17 @@ function overlayOffsetPx(
 function ScaleSourceBadge({
   car,
   view,
+  preferSilhouette,
 }: {
   car: CarModel
   view: CarView
+  preferSilhouette: boolean
 }) {
-  const photo = hasPhotoForView(car, view)
+  const showingPhoto = !preferSilhouette && hasPhotoForView(car, view)
   const attribution = car.visual.photoAttribution
   const sourceUrl = car.visual.photoSourceUrl
 
-  if (!photo) {
+  if (!showingPhoto) {
     return (
       <p
         className="text-[11px] text-[var(--color-muted)]"
@@ -327,8 +336,13 @@ export function ComparisonCanvas({
     DEFAULT_HUMAN_HEIGHT_MM,
   )
   const [showWheelbaseClearance, setShowWheelbaseClearance] = useState(false)
+  const [visualMode, setVisualMode] = useState<VisualDisplayMode>('auto')
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
+
+  const hasAnyPhoto =
+    hasPhotoForView(car1, view) || hasPhotoForView(car2, view)
+  const preferSilhouette = visualMode === 'silhouette'
 
   const stageRef = useRef<HTMLDivElement>(null)
   const [stageWidth, setStageWidth] = useState(720)
@@ -439,6 +453,15 @@ export function ComparisonCanvas({
             value={mode}
             onChange={setMode}
           />
+          {hasAnyPhoto ? (
+            <SegmentedControl
+              legend="Visual"
+              name="visual-display"
+              options={VISUAL_OPTIONS}
+              value={visualMode}
+              onChange={setVisualMode}
+            />
+          ) : null}
           <button
             type="button"
             className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
@@ -565,6 +588,7 @@ export function ComparisonCanvas({
           data-mode={mode}
           data-view={view}
           data-alignment={alignment}
+          data-visual={preferSilhouette ? 'silhouette' : 'auto'}
         >
           <div
             className="pointer-events-none absolute inset-0 opacity-60"
@@ -650,6 +674,7 @@ export function ComparisonCanvas({
                           scale={scale}
                           color={color}
                           opacity={1}
+                          preferSilhouette={preferSilhouette}
                           label={`Carro ${index}: ${car.brand} ${car.model}`}
                         />
                         {showLateralOverlays ? (
@@ -692,6 +717,7 @@ export function ComparisonCanvas({
                     view={view}
                     scale={scale}
                     color={CAR1_COLOR}
+                    preferSilhouette={preferSilhouette}
                     label={`Carro 1: ${car1.brand} ${car1.model}`}
                   />
                   {showLateralOverlays ? (
@@ -712,6 +738,7 @@ export function ComparisonCanvas({
                     view={view}
                     scale={scale}
                     color={CAR2_COLOR}
+                    preferSilhouette={preferSilhouette}
                     label={`Carro 2: ${car2.brand} ${car2.model}`}
                   />
                   {showLateralOverlays ? (
@@ -756,7 +783,11 @@ export function ComparisonCanvas({
               style={{ backgroundColor: CAR1_COLOR }}
               aria-hidden="true"
             />
-            <ScaleSourceBadge car={car1} view={view} />
+            <ScaleSourceBadge
+              car={car1}
+              view={view}
+              preferSilhouette={preferSilhouette}
+            />
           </div>
           <div className="flex items-start gap-2">
             <span
@@ -764,7 +795,11 @@ export function ComparisonCanvas({
               style={{ backgroundColor: CAR2_COLOR }}
               aria-hidden="true"
             />
-            <ScaleSourceBadge car={car2} view={view} />
+            <ScaleSourceBadge
+              car={car2}
+              view={view}
+              preferSilhouette={preferSilhouette}
+            />
           </div>
         </div>
 

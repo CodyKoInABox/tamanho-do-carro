@@ -16,6 +16,7 @@ import {
 } from '../data/presets'
 import {
   getCarGraphicSizePx,
+  hasPhotoForView,
   type CarView,
 } from '../lib/carGraphic'
 import { downloadLineupImage } from '../lib/exportComparisonImage'
@@ -31,6 +32,8 @@ import { CarGraphic } from './CarGraphic'
 import { CarPickerModal } from './CarPickerModal'
 
 export type LineupLayout = 'side-by-side' | 'stacked-rear'
+/** Auto uses cutout photos when available; Silhueta forces SVG profiles. */
+export type LineupVisualMode = 'auto' | 'silhouette'
 
 const VIEW_OPTIONS: { id: CarView; label: string }[] = [
   { id: 'side', label: 'Lateral' },
@@ -41,6 +44,11 @@ const VIEW_OPTIONS: { id: CarView; label: string }[] = [
 const LAYOUT_OPTIONS: { id: LineupLayout; label: string }[] = [
   { id: 'side-by-side', label: 'Lado a lado' },
   { id: 'stacked-rear', label: 'Empilhado alinhado pela traseira' },
+]
+
+const VISUAL_OPTIONS: { id: LineupVisualMode; label: string }[] = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'silhouette', label: 'Silhueta' },
 ]
 
 const UNIT_OPTIONS: { id: LinearUnit; label: string }[] = [
@@ -193,10 +201,12 @@ export function MultiCarLineup({
   const [copied, setCopied] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
+  const [visualMode, setVisualMode] = useState<LineupVisualMode>('auto')
 
   const carIds = carIdsProp ?? uncontrolledCarIds
   const view = viewProp ?? uncontrolledView
   const layout = layoutProp ?? uncontrolledLayout
+  const preferSilhouette = visualMode === 'silhouette'
 
   function setCarIds(next: string[] | ((current: string[]) => string[])) {
     const resolved = typeof next === 'function' ? next(carIds) : next
@@ -221,6 +231,10 @@ export function MultiCarLineup({
   }, [copied])
 
   const cars = useMemo(() => resolveLineupCars(carIds), [carIds])
+  const hasAnyPhoto = useMemo(
+    () => cars.some((car) => hasPhotoForView(car, view)),
+    [cars, view],
+  )
   const activePresetId = useMemo(() => {
     return (
       lineupPresets.find(
@@ -551,6 +565,15 @@ export function MultiCarLineup({
           value={layout}
           onChange={setLayout}
         />
+        {hasAnyPhoto ? (
+          <SegmentedControl
+            legend="Visual"
+            name="lineup-visual"
+            options={VISUAL_OPTIONS}
+            value={visualMode}
+            onChange={setVisualMode}
+          />
+        ) : null}
         <span className="inline-flex items-center gap-1.5 text-xs text-[var(--color-muted)] sm:ml-auto">
           <Ruler className="size-3.5" aria-hidden="true" />
           Escala compartilhada ·{' '}
@@ -566,6 +589,7 @@ export function MultiCarLineup({
         data-layout={layout}
         data-scale={scale > 0 ? scale.toFixed(6) : '0'}
         data-car-count={cars.length}
+        data-visual={preferSilhouette ? 'silhouette' : 'auto'}
       >
         <div
           className="pointer-events-none absolute inset-0 opacity-60"
@@ -617,6 +641,7 @@ export function MultiCarLineup({
                     view={view}
                     scale={scale}
                     color={lineupColorAt(index)}
+                    preferSilhouette={preferSilhouette}
                     label={`Carro ${index + 1}: ${car.brand} ${car.model}`}
                   />
                   <span
@@ -677,6 +702,7 @@ export function MultiCarLineup({
                     view={view}
                     scale={scale}
                     color={lineupColorAt(index)}
+                    preferSilhouette={preferSilhouette}
                     label={`Carro ${index + 1}: ${car.brand} ${car.model}`}
                   />
                   <span
@@ -704,6 +730,56 @@ export function MultiCarLineup({
           </div>
         )}
       </div>
+
+      {hasAnyPhoto && !preferSilhouette ? (
+        <div
+          className="flex flex-col gap-1.5 text-[11px] text-[var(--color-muted)]"
+          data-testid="lineup-photo-attribution"
+        >
+          {cars
+            .filter((car) => hasPhotoForView(car, view))
+            .map((car) => {
+              const attribution = car.visual.photoAttribution
+              const sourceUrl = car.visual.photoSourceUrl
+              return (
+                <p
+                  key={`attr-${car.id}`}
+                  data-testid={`lineup-photo-credit-${car.id}`}
+                  data-source="photo"
+                >
+                  <span className="font-medium text-[var(--color-ink)]">
+                    {car.brand} {car.model}
+                  </span>
+                  <span aria-hidden="true"> · </span>
+                  <span>Foto real em escala</span>
+                  {attribution ? (
+                    <>
+                      <span aria-hidden="true"> · </span>
+                      {sourceUrl ? (
+                        <a
+                          href={sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline decoration-dotted underline-offset-2 hover:text-[var(--color-ink)]"
+                        >
+                          {attribution}
+                        </a>
+                      ) : (
+                        <span>{attribution}</span>
+                      )}
+                    </>
+                  ) : null}
+                  {car.visual.photoLicense ? (
+                    <span className="opacity-80">
+                      {' '}
+                      · {car.visual.photoLicense}
+                    </span>
+                  ) : null}
+                </p>
+              )
+            })}
+        </div>
+      ) : null}
 
       <LineupSpecsTable cars={cars} unit={unit} onUnitChange={setUnit} />
 

@@ -172,6 +172,62 @@ describe('ComparisonCanvas', () => {
     )
   })
 
+  it('toggles Auto / Silhueta when a cutout photo is present and updates attribution', async () => {
+    const user = userEvent.setup()
+    const carWithPhoto = {
+      ...kwid,
+      visual: {
+        ...kwid.visual,
+        sideImageUrl: 'cars/renault-kwid/side.webp',
+        photoAttribution: 'Acervo demo',
+        photoLicense: 'CC0-1.0',
+        photoSourceUrl: 'https://example.com/kwid',
+      },
+    }
+    const { container } = render(
+      <ComparisonCanvas car1={dolphinMini} car2={carWithPhoto} />,
+    )
+
+    const visualGroup = screen.getByRole('group', { name: 'Visual' })
+    expect(screen.getByTestId('comparison-stage')).toHaveAttribute(
+      'data-visual',
+      'auto',
+    )
+    expect(container.querySelector('img[data-render-mode="photo"]')).not.toBeNull()
+    expect(
+      screen
+        .getAllByTestId('scale-source-badge')
+        .some((node) => node.getAttribute('data-source') === 'photo'),
+    ).toBe(true)
+
+    await user.click(within(visualGroup).getByRole('button', { name: 'Silhueta' }))
+    expect(screen.getByTestId('comparison-stage')).toHaveAttribute(
+      'data-visual',
+      'silhouette',
+    )
+    expect(container.querySelector('img[data-render-mode="photo"]')).toBeNull()
+    expect(
+      container.querySelector('svg[data-render-mode="silhouette"]'),
+    ).not.toBeNull()
+    expect(
+      screen
+        .getAllByTestId('scale-source-badge')
+        .every((node) => node.getAttribute('data-source') === 'silhouette'),
+    ).toBe(true)
+
+    await user.click(within(visualGroup).getByRole('button', { name: 'Auto' }))
+    expect(screen.getByTestId('comparison-stage')).toHaveAttribute(
+      'data-visual',
+      'auto',
+    )
+    expect(container.querySelector('img[data-render-mode="photo"]')).not.toBeNull()
+  })
+
+  it('hides the Visual toggle when neither car has a photo', () => {
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+    expect(screen.queryByRole('group', { name: 'Visual' })).not.toBeInTheDocument()
+  })
+
   it('exposes a Baixar PNG control that exports the comparison image', async () => {
     const user = userEvent.setup()
     render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
