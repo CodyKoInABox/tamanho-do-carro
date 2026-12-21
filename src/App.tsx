@@ -1,4 +1,4 @@
-import { CarFront, Keyboard, Moon, Search, Sun } from 'lucide-react'
+import { CarFront, CircleHelp, Keyboard, Moon, Search, Sun, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CarSelectorBar } from './components/CarSelectorBar'
 import { CatalogExplorer } from './components/CatalogExplorer'
@@ -14,6 +14,7 @@ import {
 import { ComparisonHistoryBar } from './components/ComparisonHistoryBar'
 import { GarageFitChecker } from './components/GarageFitChecker'
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal'
+import { QuickGuideModal } from './components/QuickGuideModal'
 import { MinhaGaragem } from './components/MinhaGaragem'
 import {
   MultiCarLineup,
@@ -53,6 +54,11 @@ import {
   toggleSavedCarId,
   type RecentComparison,
 } from './lib/garageStorage'
+import {
+  hasSeenQuickGuide,
+  markQuickGuideSeen,
+  type QuickGuideActionId,
+} from './lib/quickGuide'
 import { initTheme, toggleTheme, type Theme } from './lib/theme'
 import {
   appModeToTab,
@@ -130,6 +136,13 @@ function App() {
   const [customPhotoRevision, setCustomPhotoRevision] = useState(0)
   const [calibrateCarId, setCalibrateCarId] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [quickGuideOpen, setQuickGuideOpen] = useState(false)
+  const [welcomeChipVisible, setWelcomeChipVisible] = useState(
+    () => !hasSeenQuickGuide(),
+  )
+  const [guideScrollTarget, setGuideScrollTarget] = useState<string | null>(
+    null,
+  )
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [pickerSlot, setPickerSlot] = useState<1 | 2 | null>(null)
   const [garageFocus, setGarageFocus] = useState(initial.tab === 'garagem')
@@ -151,6 +164,17 @@ function App() {
     })
     return () => window.cancelAnimationFrame(frame)
   }, [garageFocus])
+
+  useEffect(() => {
+    if (!guideScrollTarget || appMode !== 'compare') return
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-testid="${guideScrollTarget}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setGuideScrollTarget(null)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [guideScrollTarget, appMode])
 
   useEffect(() => {
     if (!exploreAnchor || appMode !== 'explore') return
@@ -455,6 +479,48 @@ function App() {
     swapCars()
   }
 
+  function openQuickGuide() {
+    setWelcomeChipVisible(false)
+    setQuickGuideOpen(true)
+  }
+
+  function dismissWelcomeChip() {
+    markQuickGuideSeen()
+    setWelcomeChipVisible(false)
+  }
+
+  function handleQuickGuideAction(actionId: QuickGuideActionId) {
+    setQuickGuideOpen(false)
+    setWelcomeChipVisible(false)
+
+    if (actionId === 'overlay') {
+      setGarageFocus(false)
+      setAppMode('compare')
+      setMode('overlay')
+      setGuideScrollTarget('comparison-canvas')
+      return
+    }
+
+    if (actionId === 'garage-tools') {
+      setAppMode('compare')
+      setGarageFocus(true)
+      return
+    }
+
+    if (actionId === 'cargo-seats') {
+      setGarageFocus(false)
+      setAppMode('compare')
+      setGuideScrollTarget('trunk-and-agility-card')
+      return
+    }
+
+    // shortcuts-share — open global search (Ctrl+K) after a tick so the tour
+    // dialog can finish closing first.
+    setGarageFocus(false)
+    setAppMode('lineup')
+    window.setTimeout(() => setCommandPaletteOpen(true), 0)
+  }
+
   function handlePaletteRandom() {
     setGarageFocus(false)
     setAppMode('compare')
@@ -565,6 +631,20 @@ function App() {
               </button>
               <button
                 type="button"
+                onClick={openQuickGuide}
+                aria-label="Guia rápido"
+                title="Guia rápido"
+                data-testid="quick-guide-button"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
+              >
+                <CircleHelp
+                  className="size-5"
+                  aria-hidden="true"
+                  strokeWidth={2.25}
+                />
+              </button>
+              <button
+                type="button"
                 onClick={() => setShortcutsOpen(true)}
                 aria-label="Atalhos de teclado"
                 title="Atalhos de teclado (?)"
@@ -638,6 +718,37 @@ function App() {
           </nav>
         </div>
       </header>
+
+      {welcomeChipVisible ? (
+        <div
+          className="border-b border-[var(--color-border)] bg-[color-mix(in_oklab,var(--color-accent-soft)_70%,var(--color-surface))]"
+          data-testid="quick-guide-welcome-chip"
+        >
+          <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-5 py-2 sm:px-8">
+            <p className="min-w-0 flex-1 truncate text-sm text-[var(--color-ink)]">
+              Novo por aqui? Veja o{' '}
+              <button
+                type="button"
+                onClick={openQuickGuide}
+                className="font-semibold text-[var(--color-accent)] underline-offset-2 hover:underline"
+                data-testid="quick-guide-welcome-open"
+              >
+                guia rápido
+              </button>{' '}
+              das ferramentas.
+            </p>
+            <button
+              type="button"
+              onClick={dismissWelcomeChip}
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--color-muted)] transition hover:bg-[var(--color-surface)] hover:text-[var(--color-accent)]"
+              aria-label="Dispensar dica de boas-vindas"
+              data-testid="quick-guide-welcome-dismiss"
+            >
+              <X className="size-4" aria-hidden="true" strokeWidth={2.25} />
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 sm:px-8 sm:py-14">
         {appMode === 'explore' ? (
@@ -829,6 +940,14 @@ function App() {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
+
+      {quickGuideOpen ? (
+        <QuickGuideModal
+          open
+          onClose={() => setQuickGuideOpen(false)}
+          onAction={handleQuickGuideAction}
+        />
+      ) : null}
 
       {commandPaletteOpen ? (
         <CommandPalette

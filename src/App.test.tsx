@@ -11,6 +11,7 @@ import {
   RECENT_COMPARISONS_STORAGE_KEY,
   SAVED_CARS_STORAGE_KEY,
 } from './lib/garageStorage'
+import { QUICK_GUIDE_SEEN_STORAGE_KEY } from './lib/quickGuide'
 import { THEME_STORAGE_KEY } from './lib/theme'
 
 beforeEach(() => {
@@ -221,6 +222,36 @@ describe('App', () => {
       ),
     ).toBeInTheDocument()
     expect(window.location.search).toContain('c2=ram-rampage')
+  })
+
+  it('mostra o chip de boas-vindas só para visitantes novos e abre o guia', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(screen.getByTestId('quick-guide-welcome-chip')).toBeInTheDocument()
+    expect(screen.getByTestId('quick-guide-button')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('quick-guide-welcome-open'))
+    expect(screen.getByTestId('quick-guide-modal')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Guia rápido' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('quick-guide-skip'))
+    expect(window.localStorage.getItem(QUICK_GUIDE_SEEN_STORAGE_KEY)).toBe('1')
+    expect(
+      screen.queryByTestId('quick-guide-welcome-chip'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('não mostra o chip de boas-vindas quando o guia já foi visto', () => {
+    window.localStorage.setItem(QUICK_GUIDE_SEEN_STORAGE_KEY, '1')
+    render(<App />)
+
+    expect(
+      screen.queryByTestId('quick-guide-welcome-chip'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('quick-guide-button')).toBeInTheDocument()
   })
 
   it('alterna o tema claro/escuro e persiste em localStorage', async () => {
