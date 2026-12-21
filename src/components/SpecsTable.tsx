@@ -17,6 +17,7 @@ import {
 import type { CarModel } from '../types/car'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
 import { RearSeatFitCard } from './RearSeatFitCard'
+import { UpgradeImpactCard } from './UpgradeImpactCard'
 
 export interface SpecsTableProps {
   car1: CarModel
@@ -416,6 +417,8 @@ export function SpecsTable({ car1, car2, className }: SpecsTableProps) {
         </table>
       </div>
       </section>
+
+      <UpgradeImpactCard car1={car1} car2={car2} />
 
       <RearSeatFitCard car1={car1} car2={car2} />
     </div>
