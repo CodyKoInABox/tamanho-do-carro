@@ -114,7 +114,93 @@ export interface GarageFitResult {
   fits: boolean
   lengthClearanceMm: number
   widthClearanceMm: number
+  /** Half of total lateral clearance (door opening room per side). */
+  widthClearancePerSideMm: number
   heightClearanceMm: number | null
+}
+
+export type GarageFitStatus = 'folga' | 'apertado' | 'nao-cabe'
+
+export type CheckGarageFitOptions = {
+  /**
+   * When true (default), prefer `widthWithMirrorsMm` for the width check.
+   * When false, use body width without mirrors.
+   */
+  useMirrors?: boolean
+}
+
+/** Curated Brazilian parking / garage presets (dimensions in millimeters). */
+export const BR_PARKING_PRESETS = [
+  {
+    id: 'vaga-compacta',
+    label: 'Vaga compacta de prédio',
+    lengthMm: 4500,
+    widthMm: 2200,
+    heightMm: 2100,
+  },
+  {
+    id: 'vaga-padrao',
+    label: 'Vaga padrão (shopping/condomínio)',
+    lengthMm: 5000,
+    widthMm: 2500,
+    heightMm: 2200,
+  },
+  {
+    id: 'garagem-residencial',
+    label: 'Garagem residencial',
+    lengthMm: 5500,
+    widthMm: 2800,
+    heightMm: 2400,
+  },
+] as const
+
+export type BrParkingPresetId = (typeof BR_PARKING_PRESETS)[number]['id']
+
+/** Minimum clearances to classify a fit as comfortable (“com folga”). */
+export const GARAGE_FOLGA_THRESHOLDS = {
+  lengthMm: 300,
+  widthPerSideMm: 80,
+  heightMm: 100,
+} as const
+
+/**
+ * Resolve which car width to use for garage checks.
+ * Falls back to body width when mirrors are requested but missing.
+ */
+export function resolveGarageWidthMm(
+  car: CarModel,
+  useMirrors = true,
+): number {
+  if (useMirrors && car.dimensions.widthWithMirrorsMm !== undefined) {
+    return car.dimensions.widthWithMirrorsMm
+  }
+  return car.dimensions.widthMm
+}
+
+/** Lateral clearance available on each side when the car is centered. */
+export function widthClearancePerSideMm(widthClearanceMm: number): number {
+  return widthClearanceMm / 2
+}
+
+/**
+ * Classify garage fit into a Brazilian UX status badge.
+ * - `nao-cabe`: overflows length, width, or height
+ * - `apertado`: fits, but clearances are tight for doors / maneuvering
+ * - `folga`: fits with comfortable room
+ */
+export function classifyGarageFit(result: GarageFitResult): GarageFitStatus {
+  if (!result.fits) return 'nao-cabe'
+
+  const tightLength =
+    result.lengthClearanceMm < GARAGE_FOLGA_THRESHOLDS.lengthMm
+  const tightWidth =
+    result.widthClearancePerSideMm < GARAGE_FOLGA_THRESHOLDS.widthPerSideMm
+  const tightHeight =
+    result.heightClearanceMm !== null &&
+    result.heightClearanceMm < GARAGE_FOLGA_THRESHOLDS.heightMm
+
+  if (tightLength || tightWidth || tightHeight) return 'apertado'
+  return 'folga'
 }
 
 /**
@@ -125,10 +211,11 @@ export interface GarageFitResult {
 export function checkGarageFit(
   car: CarModel,
   spot: ParkingSpot = DEFAULT_BR_PARKING_SPOT,
+  options: CheckGarageFitOptions = {},
 ): GarageFitResult {
+  const useMirrors = options.useMirrors ?? true
   const lengthMm = car.dimensions.lengthMm
-  const widthMm =
-    car.dimensions.widthWithMirrorsMm ?? car.dimensions.widthMm
+  const widthMm = resolveGarageWidthMm(car, useMirrors)
   const heightMm = car.dimensions.heightMm
 
   const lengthClearanceMm = spot.lengthMm - lengthMm
@@ -148,6 +235,7 @@ export function checkGarageFit(
     fits: fitsLength && fitsWidth && fitsHeight,
     lengthClearanceMm,
     widthClearanceMm,
+    widthClearancePerSideMm: widthClearancePerSideMm(widthClearanceMm),
     heightClearanceMm,
   }
 }

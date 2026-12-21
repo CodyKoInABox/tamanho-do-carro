@@ -21,10 +21,15 @@ describe('App', () => {
     ).toBeInTheDocument()
     expect(screen.getByTestId('car-selector-bar')).toBeInTheDocument()
     expect(screen.getByTestId('comparison-canvas')).toBeInTheDocument()
+    expect(screen.getByTestId('specs-table')).toBeInTheDocument()
+    expect(screen.getByTestId('garage-fit-checker')).toBeInTheDocument()
+    const canvas = screen.getByTestId('comparison-canvas')
     expect(
-      screen.getByText(/Carro 1 · BYD Dolphin Mini/),
+      within(canvas).getByText(/Carro 1 · BYD Dolphin Mini/),
     ).toBeInTheDocument()
-    expect(screen.getByText(/Carro 2 · Renault Kwid/)).toBeInTheDocument()
+    expect(
+      within(canvas).getByText(/Carro 2 · Renault Kwid/),
+    ).toBeInTheDocument()
   })
 
   it('inicializa a partir da URL e sincroniza view/mode', async () => {
@@ -36,8 +41,11 @@ describe('App', () => {
     const user = userEvent.setup()
     render(<App />)
 
-    expect(screen.getByText(/Carro 1 · Toyota Hilux/)).toBeInTheDocument()
-    expect(screen.getByText(/Carro 2 · BYD Shark/)).toBeInTheDocument()
+    const canvas = screen.getByTestId('comparison-canvas')
+    expect(
+      within(canvas).getByText(/Carro 1 · Toyota Hilux/),
+    ).toBeInTheDocument()
+    expect(within(canvas).getByText(/Carro 2 · BYD Shark/)).toBeInTheDocument()
     expect(screen.getByTestId('comparison-stage')).toHaveAttribute(
       'data-view',
       'front',
@@ -47,7 +55,6 @@ describe('App', () => {
       'side-by-side',
     )
 
-    const canvas = screen.getByTestId('comparison-canvas')
     await user.click(within(canvas).getByRole('button', { name: 'Lateral' }))
     expect(window.location.search).toContain('view=side')
     expect(window.location.search).toContain('c1=toyota-hilux')
@@ -60,11 +67,12 @@ describe('App', () => {
     const second = comparisonPresets[1]
     await user.click(screen.getByRole('button', { name: second.title }))
 
+    const canvas = screen.getByTestId('comparison-canvas')
     expect(
-      screen.getByText(new RegExp(`Carro 1 · GWM Haval H6`)),
+      within(canvas).getByText(new RegExp(`Carro 1 · GWM Haval H6`)),
     ).toBeInTheDocument()
     expect(
-      screen.getByText(new RegExp(`Carro 2 · Toyota Corolla Cross`)),
+      within(canvas).getByText(new RegExp(`Carro 2 · Toyota Corolla Cross`)),
     ).toBeInTheDocument()
     expect(screen.getByText(second.description)).toBeInTheDocument()
     expect(window.location.search).toContain('c1=gwm-haval-h6')
@@ -78,8 +86,13 @@ describe('App', () => {
       screen.getByRole('button', { name: 'Inverter carros da comparação' }),
     )
 
-    expect(screen.getByText(/Carro 1 · Renault Kwid/)).toBeInTheDocument()
-    expect(screen.getByText(/Carro 2 · BYD Dolphin Mini/)).toBeInTheDocument()
+    const canvas = screen.getByTestId('comparison-canvas')
+    expect(
+      within(canvas).getByText(/Carro 1 · Renault Kwid/),
+    ).toBeInTheDocument()
+    expect(
+      within(canvas).getByText(/Carro 2 · BYD Dolphin Mini/),
+    ).toBeInTheDocument()
     expect(window.location.search).toContain('c1=renault-kwid')
     expect(window.location.search).toContain('c2=byd-dolphin-mini')
   })
@@ -115,8 +128,13 @@ describe('App', () => {
     await user.type(screen.getByTestId('car-picker-search'), 'hilux')
     await user.click(screen.getByTestId('car-option-toyota-hilux'))
 
-    expect(screen.getByText(/Carro 1 · Toyota Hilux/)).toBeInTheDocument()
-    expect(screen.getByText(/Carro 2 · Renault Kwid/)).toBeInTheDocument()
+    const canvas = screen.getByTestId('comparison-canvas')
+    expect(
+      within(canvas).getByText(/Carro 1 · Toyota Hilux/),
+    ).toBeInTheDocument()
+    expect(
+      within(canvas).getByText(/Carro 2 · Renault Kwid/),
+    ).toBeInTheDocument()
     expect(window.location.search).toContain('c1=toyota-hilux')
   })
 

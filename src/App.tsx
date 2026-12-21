@@ -5,6 +5,8 @@ import {
   ComparisonCanvas,
   type ComparisonMode,
 } from './components/ComparisonCanvas'
+import { GarageFitChecker } from './components/GarageFitChecker'
+import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
 import type { CarView } from './lib/carGraphic'
@@ -177,6 +179,10 @@ function App() {
                 mode={mode}
                 onModeChange={setMode}
               />
+              <div className="mt-2 flex flex-col gap-8">
+                <SpecsTable car1={pair[0]} car2={pair[1]} />
+                <GarageFitChecker car1={pair[0]} car2={pair[1]} />
+              </div>
             </>
           ) : (
             <p className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-8 text-center text-sm text-[var(--color-muted)]">
