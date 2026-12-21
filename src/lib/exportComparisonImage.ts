@@ -5,7 +5,14 @@ import {
   imageUrlForView,
   type CarView,
 } from './carGraphic'
-import { formatCmLabel, formatDeltaBadge } from './format'
+import { footprintAreaM2 } from './carProfiles'
+import { DEFAULT_BR_PARKING_SPOT } from './dimensions'
+import {
+  formatAreaDelta,
+  formatAreaM2,
+  formatCmLabel,
+  formatDeltaBadge,
+} from './format'
 import { lineupColorAt } from './lineupScale'
 import {
   BR_SPEED_BUMP_HEIGHT_MM,
@@ -33,6 +40,8 @@ export interface ExportComparisonOptions {
   humanHeightMm?: number
   /** Include wheelbase / ground-clearance callouts (side view only). */
   showWheelbaseClearance?: boolean
+  /** Include the standard BR parking bay overlay (top view only). */
+  showParkingSpot?: boolean
 }
 
 const DEFAULT_CAR1 = '#0f766e'
@@ -57,7 +66,29 @@ function escapeXml(value: string): string {
 }
 
 function primaryDimensionMm(car: CarModel, view: CarView): number {
-  return view === 'side' ? car.dimensions.lengthMm : car.dimensions.widthMm
+  if (view === 'side' || view === 'top') return car.dimensions.lengthMm
+  return car.dimensions.widthMm
+}
+
+function viewLabelPt(view: CarView): string {
+  if (view === 'side') return 'Lateral'
+  if (view === 'front') return 'Frontal'
+  if (view === 'rear') return 'Traseira'
+  return 'Superior'
+}
+
+function parkingSpotBlock(
+  x: number,
+  y: number,
+  widthPx: number,
+  heightPx: number,
+): string {
+  return [
+    `<g data-testid="export-parking-spot">`,
+    `<rect x="${x}" y="${y}" width="${widthPx}" height="${heightPx}" rx="8" fill="#0f766e" fill-opacity="0.08" stroke="#0f766e" stroke-width="2" stroke-dasharray="8 5" />`,
+    `<text x="${x + 6}" y="${y - 8}" font-family="system-ui,sans-serif" font-size="11" font-weight="600" fill="#5b6b78">Vaga 2,50 × 5,00 m</text>`,
+    `</g>`,
+  ].join('')
 }
 
 function humanBlock(
@@ -180,21 +211,12 @@ function carBlock(
 function calloutBlock(
   title: string,
   color: string,
-  primaryLabel: string,
-  primaryMm: number,
-  heightMm: number,
-  peerPrimaryMm: number,
-  peerHeightMm: number,
+  rows: string[],
   x: number,
   y: number,
   width: number,
+  height = 140,
 ): string {
-  const rows = [
-    `${primaryLabel}: ${formatCmLabel(primaryMm)}`,
-    `Altura: ${formatCmLabel(heightMm)}`,
-    `Δ ${primaryLabel}: ${formatDeltaBadge(primaryMm, peerPrimaryMm)}`,
-    `Δ Altura: ${formatDeltaBadge(heightMm, peerHeightMm)}`,
-  ]
   const lines = rows
     .map(
       (row, index) =>
@@ -203,11 +225,39 @@ function calloutBlock(
     .join('')
 
   return [
-    `<rect x="${x}" y="${y}" width="${width}" height="140" rx="14" fill="#ffffff" stroke="#d5dee6" />`,
+    `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="14" fill="#ffffff" stroke="#d5dee6" />`,
     `<circle cx="${x + 18}" cy="${y + 22}" r="5" fill="${color}" />`,
     `<text x="${x + 32}" y="${y + 26}" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#14202b">${escapeXml(title)}</text>`,
     lines,
   ].join('')
+}
+
+function sideCalloutRows(
+  primaryLabel: string,
+  primaryMm: number,
+  heightMm: number,
+  peerPrimaryMm: number,
+  peerHeightMm: number,
+): string[] {
+  return [
+    `${primaryLabel}: ${formatCmLabel(primaryMm)}`,
+    `Altura: ${formatCmLabel(heightMm)}`,
+    `Δ ${primaryLabel}: ${formatDeltaBadge(primaryMm, peerPrimaryMm)}`,
+    `Δ Altura: ${formatDeltaBadge(heightMm, peerHeightMm)}`,
+  ]
+}
+
+function topCalloutRows(car: CarModel, peer: CarModel): string[] {
+  const area = footprintAreaM2(car)
+  const peerArea = footprintAreaM2(peer)
+  const mirror = car.dimensions.widthWithMirrorsMm
+  return [
+    `Comprimento: ${formatCmLabel(car.dimensions.lengthMm)}`,
+    `Largura (sem): ${formatCmLabel(car.dimensions.widthMm)}`,
+    ...(mirror ? [`Largura (com): ${formatCmLabel(mirror)}`] : []),
+    `Área: ${formatAreaM2(area)}`,
+    `Δ Área: ${formatAreaDelta(area, peerArea)}`,
+  ]
 }
 
 /**
@@ -225,25 +275,31 @@ export function buildComparisonExportSvg({
   showHuman = false,
   humanHeightMm = DEFAULT_HUMAN_HEIGHT_MM,
   showWheelbaseClearance = false,
+  showParkingSpot = false,
 }: ExportComparisonOptions): string {
   const padding = 48
   const headerH = 56
-  const calloutH = 160
+  const isTop = view === 'top'
+  const calloutH = isTop ? 180 : 160
   const footerH = 40
   const gap = 48
   const includeWheelbase = showWheelbaseClearance && view === 'side'
+  const includeParking = showParkingSpot && isTop
 
   const size1 = graphicSizeMm(car1, view)
   const size2 = graphicSizeMm(car2, view)
   const human = humanSizePx(humanHeightMm, 1)
   const humanGapMm = showHuman ? human.widthMm + 16 : 0
+  const parkingLengthMm = includeParking ? DEFAULT_BR_PARKING_SPOT.lengthMm : 0
+  const parkingWidthMm = includeParking ? DEFAULT_BR_PARKING_SPOT.widthMm : 0
   const maxWidthMm =
     mode === 'overlay'
-      ? Math.max(size1.widthMm, size2.widthMm) + humanGapMm
+      ? Math.max(size1.widthMm, size2.widthMm, parkingLengthMm) + humanGapMm
       : size1.widthMm + size2.widthMm + humanGapMm
   const maxHeightMm = Math.max(
     size1.heightMm,
     size2.heightMm,
+    parkingWidthMm,
     showHuman ? humanHeightMm : 0,
   )
   const usableWidth = widthPx - padding * 2
@@ -265,7 +321,7 @@ export function buildComparisonExportSvg({
   const heightPx = headerH + stageH + 36 + calloutH + footerH + padding
   const groundY = headerH + stageH
 
-  const primaryLabel = view === 'side' ? 'Comprimento' : 'Largura'
+  const primaryLabel = view === 'side' || isTop ? 'Comprimento' : 'Largura'
   const aPrimary = primaryDimensionMm(car1, view)
   const bPrimary = primaryDimensionMm(car2, view)
 
@@ -273,11 +329,16 @@ export function buildComparisonExportSvg({
   if (mode === 'overlay') {
     const w1 = size1.widthMm * pxPerMm
     const w2 = size2.widthMm * pxPerMm
-    const maxW = Math.max(w1, w2)
+    const maxW = Math.max(w1, w2, parkingLengthMm * pxPerMm)
     const carsLeft = padding + (showHuman ? humanPx.widthPx + 16 : 0)
     const x1 = carsLeft + (maxW - w1)
     const x2 = carsLeft + (maxW - w2)
+    const parkingW = parkingLengthMm * pxPerMm
+    const parkingH = parkingWidthMm * pxPerMm
+    const parkingX = carsLeft + (maxW - parkingW) / 2
+    const parkingY = groundY - stageH / 2 - parkingH / 2
     carsMarkup = [
+      includeParking ? parkingSpotBlock(parkingX, parkingY, parkingW, parkingH) : '',
       showHuman
         ? humanBlock(humanHeightMm, padding, groundY, pxPerMm)
         : '',
@@ -290,9 +351,27 @@ export function buildComparisonExportSvg({
     const xHuman = padding
     const x1 = padding + humanW
     const x2 = x1 + w1 + gap
+    const parkingW = parkingLengthMm * pxPerMm
+    const parkingH = parkingWidthMm * pxPerMm
     carsMarkup = [
       showHuman ? humanBlock(humanHeightMm, xHuman, groundY, pxPerMm) : '',
+      includeParking
+        ? parkingSpotBlock(
+            x1 + (w1 - parkingW) / 2,
+            groundY - size1.heightMm * pxPerMm + (size1.heightMm * pxPerMm - parkingH) / 2,
+            parkingW,
+            parkingH,
+          )
+        : '',
       carBlock(car1, view, car1Color, x1, groundY, pxPerMm, includeWheelbase),
+      includeParking
+        ? parkingSpotBlock(
+            x2 + (size2.widthMm * pxPerMm - parkingW) / 2,
+            groundY - size2.heightMm * pxPerMm + (size2.heightMm * pxPerMm - parkingH) / 2,
+            parkingW,
+            parkingH,
+          )
+        : '',
       carBlock(car2, view, car2Color, x2, groundY, pxPerMm, includeWheelbase),
     ].join('')
   }
@@ -303,34 +382,43 @@ export function buildComparisonExportSvg({
     calloutBlock(
       `Carro 1 · ${car1.brand} ${car1.model}`,
       car1Color,
-      primaryLabel,
-      aPrimary,
-      car1.dimensions.heightMm,
-      bPrimary,
-      car2.dimensions.heightMm,
+      isTop
+        ? topCalloutRows(car1, car2)
+        : sideCalloutRows(
+            primaryLabel,
+            aPrimary,
+            car1.dimensions.heightMm,
+            bPrimary,
+            car2.dimensions.heightMm,
+          ),
       padding,
       calloutY,
       calloutW,
+      calloutH - 20,
     ),
     calloutBlock(
       `Carro 2 · ${car2.brand} ${car2.model}`,
       car2Color,
-      primaryLabel,
-      bPrimary,
-      car2.dimensions.heightMm,
-      aPrimary,
-      car1.dimensions.heightMm,
+      isTop
+        ? topCalloutRows(car2, car1)
+        : sideCalloutRows(
+            primaryLabel,
+            bPrimary,
+            car2.dimensions.heightMm,
+            aPrimary,
+            car1.dimensions.heightMm,
+          ),
       padding + calloutW + 16,
       calloutY,
       calloutW,
+      calloutH - 20,
     ),
   ].join('')
 
   const title = escapeXml(
     `${car1.brand} ${car1.model} vs ${car2.brand} ${car2.model}`,
   )
-  const viewLabel =
-    view === 'side' ? 'Lateral' : view === 'front' ? 'Frontal' : 'Traseira'
+  const viewLabel = viewLabelPt(view)
 
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -338,7 +426,9 @@ export function buildComparisonExportSvg({
     `<rect width="100%" height="100%" fill="#f3f6f8" />`,
     `<text x="${padding}" y="36" font-family="system-ui,sans-serif" font-size="22" font-weight="700" fill="#14202b">${title}</text>`,
     `<text x="${widthPx - padding}" y="36" text-anchor="end" font-family="system-ui,sans-serif" font-size="13" fill="#5b6b78">Vista ${viewLabel} · escala verdadeira</text>`,
-    `<line x1="${padding}" y1="${groundY}" x2="${widthPx - padding}" y2="${groundY}" stroke="#d5dee6" stroke-width="2" />`,
+    isTop
+      ? ''
+      : `<line x1="${padding}" y1="${groundY}" x2="${widthPx - padding}" y2="${groundY}" stroke="#d5dee6" stroke-width="2" />`,
     carsMarkup,
     callouts,
     `<text x="${widthPx - padding}" y="${heightPx - 16}" text-anchor="end" font-family="system-ui,sans-serif" font-size="12" fill="#9aabba">tamanhodocarro</text>`,
@@ -520,8 +610,7 @@ export function buildLineupExportSvg({
   const title = escapeXml(
     cars.map((car) => `${car.brand} ${car.model}`).join(' · '),
   )
-  const viewLabel =
-    view === 'side' ? 'Lateral' : view === 'front' ? 'Frontal' : 'Traseira'
+  const viewLabel = viewLabelPt(view)
   const layoutLabel =
     layout === 'stacked-rear' ? 'Empilhado' : 'Lado a lado'
 

@@ -67,6 +67,72 @@ describe('CarGraphic', () => {
     expect(rear.widthPx).toBeCloseTo(expectedWidth, 8)
   })
 
+  it('uses length × width-with-mirrors for the top-down footprint view', () => {
+    const scale = 0.05
+    const top = getCarGraphicSizePx(dolphinMini, 'top', scale)
+    expect(top.widthPx).toBeCloseTo(dolphinMini.dimensions.lengthMm * scale, 8)
+    expect(top.heightPx).toBeCloseTo(
+      (dolphinMini.dimensions.widthWithMirrorsMm ??
+        dolphinMini.dimensions.widthMm) * scale,
+      8,
+    )
+  })
+
+  it('renders a true-to-scale top-down silhouette with mirrors and lights', () => {
+    const { container } = render(
+      <CarGraphic car={dolphinMini} view="top" scale={0.06} />,
+    )
+    const svg = container.querySelector('svg')
+    expect(svg).toHaveAttribute('data-view', 'top')
+    const top = container.querySelector('[data-testid="top-silhouette"]')
+    expect(top).not.toBeNull()
+    expect(top).toHaveAttribute(
+      'data-length-mm',
+      String(dolphinMini.dimensions.lengthMm),
+    )
+    expect(top).toHaveAttribute(
+      'data-body-width-mm',
+      String(dolphinMini.dimensions.widthMm),
+    )
+    expect(top).toHaveAttribute(
+      'data-span-mm',
+      String(dolphinMini.dimensions.widthWithMirrorsMm),
+    )
+    expect(container.querySelector('[data-testid="top-mirrors"]')).not.toBeNull()
+    expect(
+      container.querySelector('[data-testid="top-windshield"]'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('[data-testid="top-headlight-left"]'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('[data-testid="top-taillight-right"]'),
+    ).not.toBeNull()
+  })
+
+  it('shows pickup bed and rear spare tire on top-down archetypes', () => {
+    const tank = getCarById('gwm-tank-300')!
+    const { container: pickupContainer } = render(
+      <CarGraphic car={shark} view="top" scale={0.04} />,
+    )
+    expect(
+      pickupContainer.querySelector('[data-testid="top-pickup-bed"]'),
+    ).not.toBeNull()
+    expect(
+      pickupContainer.querySelector('[data-testid="top-silhouette"]'),
+    ).toHaveAttribute('data-pickup-bed', 'true')
+
+    const { container: spareContainer } = render(
+      <CarGraphic car={tank} view="top" scale={0.04} />,
+    )
+    expect(
+      spareContainer.querySelector('[data-testid="top-spare-tire"]'),
+    ).not.toBeNull()
+    expect(
+      spareContainer.querySelector('[data-testid="top-silhouette"]'),
+    ).toHaveAttribute('data-spare-tire', 'true')
+  })
+
   it('renders a photo when the view image URL is present', () => {
     const carWithPhoto = {
       ...kwid,

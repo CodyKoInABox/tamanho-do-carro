@@ -90,6 +90,19 @@ describe('parseComparisonState', () => {
       mode: 'overlay',
     })
   })
+
+  it('parses and keeps view=top for the Superior footprint view', () => {
+    expect(
+      parseComparisonState(
+        '?c1=toyota-hilux&c2=byd-shark&view=top&mode=overlay',
+      ),
+    ).toEqual({
+      car1Id: 'toyota-hilux',
+      car2Id: 'byd-shark',
+      view: 'top',
+      mode: 'overlay',
+    })
+  })
 })
 
 describe('serializeComparisonState', () => {
@@ -106,6 +119,16 @@ describe('serializeComparisonState', () => {
     expect(params.get('c2')).toBe('renault-kwid')
     expect(params.get('view')).toBe('side')
     expect(params.get('mode')).toBe('overlay')
+  })
+
+  it('serializes view=top', () => {
+    const query = serializeComparisonState({
+      car1Id: 'byd-dolphin-mini',
+      car2Id: 'renault-kwid',
+      view: 'top',
+      mode: 'side-by-side',
+    })
+    expect(new URLSearchParams(query).get('view')).toBe('top')
   })
 
   it('round-trips with parseComparisonState', () => {
@@ -251,6 +274,24 @@ describe('parseLineupCarIds / parseLineupState', () => {
       view: 'side',
       layout: 'row',
     })
+  })
+
+  it('parses and serializes lview=top', () => {
+    expect(
+      parseLineupState(
+        '?cars=byd-dolphin-mini,renault-kwid&lview=top&llayout=row',
+      ),
+    ).toEqual({
+      carIds: ['byd-dolphin-mini', 'renault-kwid'],
+      view: 'top',
+      layout: 'row',
+    })
+    const query = serializeLineupState({
+      carIds: ['toyota-hilux', 'byd-shark'],
+      view: 'top',
+      layout: 'stacked',
+    })
+    expect(new URLSearchParams(query).get('lview')).toBe('top')
   })
 })
 

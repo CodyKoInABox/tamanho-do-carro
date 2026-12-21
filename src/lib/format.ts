@@ -91,3 +91,38 @@ export function formatOptionalNumber(
   if (value === undefined) return '—'
   return `${value.toLocaleString('pt-BR')} ${unit}`
 }
+
+/** Format a footprint area in m² (pt-BR), e.g. `7,25 m²`. */
+export function formatAreaM2(areaM2: number): string {
+  const formatted = areaM2.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  return `${formatted} m²`
+}
+
+/**
+ * Signed footprint delta with percentage, e.g. `+0,42 m² (+6,1%)`.
+ * `a` relative to `b`.
+ */
+export function formatAreaDelta(aM2: number, bM2: number): string {
+  const delta = aM2 - bM2
+  const abs = Math.abs(delta)
+  const formattedAbs = abs.toLocaleString('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : ''
+  const deltaPart =
+    delta === 0 ? `0,00 m²` : `${sign}${formattedAbs} m²`
+
+  if (bM2 === 0) return deltaPart
+
+  const pct = (delta / bM2) * 100
+  const pctAbs = Math.abs(pct).toLocaleString('pt-BR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })
+  const pctSign = pct > 0 ? '+' : pct < 0 ? '−' : ''
+  return `${deltaPart} (${pctSign}${pctAbs}%)`
+}

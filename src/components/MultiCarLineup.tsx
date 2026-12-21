@@ -39,6 +39,7 @@ const VIEW_OPTIONS: { id: CarView; label: string }[] = [
   { id: 'side', label: 'Lateral' },
   { id: 'front', label: 'Frontal' },
   { id: 'rear', label: 'Traseira' },
+  { id: 'top', label: 'Superior' },
 ]
 
 const LAYOUT_OPTIONS: { id: LineupLayout; label: string }[] = [
@@ -615,11 +616,13 @@ export function MultiCarLineup({
             }}
             data-testid="lineup-side-by-side"
           >
-            <div
-              className="absolute right-6 left-6 border-t border-[var(--color-border)]"
-              style={{ bottom: 36 }}
-              aria-hidden="true"
-            />
+            {view !== 'top' ? (
+              <div
+                className="absolute right-6 left-6 border-t border-[var(--color-border)]"
+                style={{ bottom: 36 }}
+                aria-hidden="true"
+              />
+            ) : null}
             <div
               className="absolute flex items-end justify-start"
               style={{

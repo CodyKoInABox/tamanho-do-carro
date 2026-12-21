@@ -1,13 +1,29 @@
-import { ArrowLeftRight, BringToFront, Download, Ruler, User } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  BringToFront,
+  Download,
+  ParkingSquare,
+  Ruler,
+  User,
+} from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   getCarGraphicSizePx,
   hasPhotoForView,
   type CarView,
 } from '../lib/carGraphic'
-import { pixelsPerMm } from '../lib/dimensions'
+import { footprintAreaM2 } from '../lib/carProfiles'
+import {
+  DEFAULT_BR_PARKING_SPOT,
+  pixelsPerMm,
+} from '../lib/dimensions'
 import { downloadComparisonImage } from '../lib/exportComparisonImage'
-import { formatCmLabel, formatDeltaBadge } from '../lib/format'
+import {
+  formatAreaDelta,
+  formatAreaM2,
+  formatCmLabel,
+  formatDeltaBadge,
+} from '../lib/format'
 import {
   DEFAULT_HUMAN_HEIGHT_MM,
   HUMAN_HEIGHT_OPTIONS,
@@ -37,6 +53,7 @@ const VIEW_OPTIONS: { id: CarView; label: string }[] = [
   { id: 'side', label: 'Lateral' },
   { id: 'front', label: 'Frontal' },
   { id: 'rear', label: 'Traseira' },
+  { id: 'top', label: 'Superior' },
 ]
 
 const MODE_OPTIONS: { id: ComparisonMode; label: string }[] = [
@@ -111,6 +128,94 @@ function DimensionCallouts({
   car2: CarModel
   view: CarView
 }) {
+  if (view === 'top') {
+    const aLength = car1.dimensions.lengthMm
+    const bLength = car2.dimensions.lengthMm
+    const aWidth = car1.dimensions.widthMm
+    const bWidth = car2.dimensions.widthMm
+    const aMirror = car1.dimensions.widthWithMirrorsMm
+    const bMirror = car2.dimensions.widthWithMirrorsMm
+    const aArea = footprintAreaM2(car1)
+    const bArea = footprintAreaM2(car2)
+
+    return (
+      <div
+        className="grid gap-3 sm:grid-cols-2"
+        data-testid="dimension-callouts"
+        data-view="top"
+      >
+        <CalloutCard
+          title={`Carro 1 · ${car1.brand} ${car1.model}`}
+          color={CAR1_COLOR}
+          rows={[
+            { label: 'Comprimento', value: formatCmLabel(aLength) },
+            { label: 'Largura (sem retrovisores)', value: formatCmLabel(aWidth) },
+            ...(aMirror
+              ? [
+                  {
+                    label: 'Largura (com retrovisores)',
+                    value: formatCmLabel(aMirror),
+                  },
+                ]
+              : []),
+            { label: 'Área ocupada', value: formatAreaM2(aArea) },
+          ]}
+          deltas={[
+            {
+              label: 'Comprimento',
+              value: formatDeltaBadge(aLength, bLength),
+              positive: aLength >= bLength,
+            },
+            {
+              label: 'Largura',
+              value: formatDeltaBadge(aWidth, bWidth),
+              positive: aWidth >= bWidth,
+            },
+            {
+              label: 'Área',
+              value: formatAreaDelta(aArea, bArea),
+              positive: aArea >= bArea,
+            },
+          ]}
+        />
+        <CalloutCard
+          title={`Carro 2 · ${car2.brand} ${car2.model}`}
+          color={CAR2_COLOR}
+          rows={[
+            { label: 'Comprimento', value: formatCmLabel(bLength) },
+            { label: 'Largura (sem retrovisores)', value: formatCmLabel(bWidth) },
+            ...(bMirror
+              ? [
+                  {
+                    label: 'Largura (com retrovisores)',
+                    value: formatCmLabel(bMirror),
+                  },
+                ]
+              : []),
+            { label: 'Área ocupada', value: formatAreaM2(bArea) },
+          ]}
+          deltas={[
+            {
+              label: 'Comprimento',
+              value: formatDeltaBadge(bLength, aLength),
+              positive: bLength >= aLength,
+            },
+            {
+              label: 'Largura',
+              value: formatDeltaBadge(bWidth, aWidth),
+              positive: bWidth >= aWidth,
+            },
+            {
+              label: 'Área',
+              value: formatAreaDelta(bArea, aArea),
+              positive: bArea >= aArea,
+            },
+          ]}
+        />
+      </div>
+    )
+  }
+
   const primaryKey = view === 'side' ? 'lengthMm' : 'widthMm'
   const primaryLabel = view === 'side' ? 'Comprimento' : 'Largura'
   const aPrimary = car1.dimensions[primaryKey]
@@ -336,6 +441,7 @@ export function ComparisonCanvas({
     DEFAULT_HUMAN_HEIGHT_MM,
   )
   const [showWheelbaseClearance, setShowWheelbaseClearance] = useState(false)
+  const [showParkingSpot, setShowParkingSpot] = useState(false)
   const [visualMode, setVisualMode] = useState<VisualDisplayMode>('auto')
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
@@ -366,6 +472,16 @@ export function ComparisonCanvas({
     if (view === 'side') {
       return pixelsPerMm([car1, car2], stageWidth, paddingPx)
     }
+    if (view === 'top') {
+      // Top-down: longest car (and parking bay when shown) sets the scale.
+      const maxLengthMm = Math.max(
+        car1.dimensions.lengthMm,
+        car2.dimensions.lengthMm,
+        showParkingSpot ? DEFAULT_BR_PARKING_SPOT.lengthMm : 0,
+      )
+      const usable = Math.max(stageWidth - paddingPx * 2, 0)
+      return maxLengthMm > 0 ? usable / maxLengthMm : 0
+    }
     // Front/rear: scale so the widest (with mirrors) fits.
     const maxWidthMm = Math.max(
       car1.dimensions.widthWithMirrorsMm ?? car1.dimensions.widthMm,
@@ -373,12 +489,14 @@ export function ComparisonCanvas({
     )
     const usable = Math.max(stageWidth - paddingPx * 2, 0)
     return maxWidthMm > 0 ? usable / maxWidthMm : 0
-  }, [car1, car2, stageWidth, view])
+  }, [car1, car2, stageWidth, view, showParkingSpot])
 
   const size1 = getCarGraphicSizePx(car1, view, scale)
   const size2 = getCarGraphicSizePx(car2, view, scale)
   const maxWidthPx = Math.max(size1.widthPx, size2.widthPx)
   const maxHeightPx = Math.max(size1.heightPx, size2.heightPx)
+  const parkingWidthPx = DEFAULT_BR_PARKING_SPOT.lengthMm * scale
+  const parkingHeightPx = DEFAULT_BR_PARKING_SPOT.widthMm * scale
   const meterPx = 1000 * scale
   const human = humanSizePx(humanHeightMm, scale)
   const humanGapPx = 16
@@ -391,11 +509,17 @@ export function ComparisonCanvas({
     size2.widthPx +
     humanReservePx +
     sideGapPx * (showHuman ? 2 : 1)
+  const showParkingOverlay = view === 'top' && showParkingSpot
   const contentHeightPx = Math.max(
     maxHeightPx,
+    showParkingOverlay ? parkingHeightPx : 0,
     showHuman ? human.heightPx + HUMAN_LABEL_RESERVE_PX : 0,
   )
   const showLateralOverlays = view === 'side' && showWheelbaseClearance
+  const overlayStageWidthPx = Math.max(
+    maxWidthPx,
+    showParkingOverlay ? parkingWidthPx : 0,
+  )
 
   const stageHeight = Math.max(contentHeightPx + 72, 220)
 
@@ -424,6 +548,7 @@ export function ComparisonCanvas({
         showHuman,
         humanHeightMm,
         showWheelbaseClearance: showLateralOverlays,
+        showParkingSpot: showParkingOverlay,
       })
       setExportFormat(format)
     } finally {
@@ -542,6 +667,27 @@ export function ComparisonCanvas({
             <Ruler className="size-4" aria-hidden="true" />
             Entre-eixos e vão livre
           </button>
+          <button
+            type="button"
+            className={
+              showParkingOverlay
+                ? 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition disabled:opacity-50'
+                : 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-50'
+            }
+            aria-pressed={showParkingOverlay}
+            aria-disabled={view !== 'top'}
+            disabled={view !== 'top'}
+            title={
+              view === 'top'
+                ? 'Mostrar vaga padrão brasileira de 2,50 × 5,00 m'
+                : 'Disponível apenas na vista Superior'
+            }
+            onClick={() => setShowParkingSpot((current) => !current)}
+            data-testid="toggle-parking-spot"
+          >
+            <ParkingSquare className="size-4" aria-hidden="true" />
+            Vaga padrão (2,50 × 5,00 m)
+          </button>
         </div>
 
         {mode === 'overlay' && (
@@ -589,6 +735,7 @@ export function ComparisonCanvas({
           data-view={view}
           data-alignment={alignment}
           data-visual={preferSilhouette ? 'silhouette' : 'auto'}
+          data-parking={showParkingOverlay ? 'true' : 'false'}
         >
           <div
             className="pointer-events-none absolute inset-0 opacity-60"
@@ -608,19 +755,21 @@ export function ComparisonCanvas({
               width:
                 mode === 'side-by-side'
                   ? Math.max(stageWidth, sideBySideContentWidth)
-                  : maxWidthPx + paddingPx * 2 + humanReservePx,
+                  : overlayStageWidthPx + paddingPx * 2 + humanReservePx,
               minWidth: '100%',
               height: stageHeight,
               paddingLeft: paddingPx,
               paddingRight: paddingPx,
             }}
           >
-            {/* Ground baseline */}
-            <div
-              className="absolute right-6 left-6 border-t border-[var(--color-border)]"
-              style={{ bottom: 36 }}
-              aria-hidden="true"
-            />
+            {/* Ground baseline — omit in top-down (plan view has no ground line) */}
+            {view !== 'top' ? (
+              <div
+                className="absolute right-6 left-6 border-t border-[var(--color-border)]"
+                style={{ bottom: 36 }}
+                aria-hidden="true"
+              />
+            ) : null}
 
             {mode === 'overlay' ? (
               <div
@@ -628,11 +777,36 @@ export function ComparisonCanvas({
                 style={{
                   left: paddingPx + humanReservePx,
                   bottom: 36,
-                  width: maxWidthPx,
+                  width: overlayStageWidthPx,
                   height: contentHeightPx,
                 }}
                 data-testid="overlay-layer"
               >
+                {showParkingOverlay ? (
+                  <div
+                    className="pointer-events-none absolute"
+                    style={{
+                      left: (overlayStageWidthPx - parkingWidthPx) / 2,
+                      bottom: (contentHeightPx - parkingHeightPx) / 2,
+                      width: parkingWidthPx,
+                      height: parkingHeightPx,
+                      zIndex: 0,
+                    }}
+                    data-testid="parking-spot-overlay"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full w-full rounded-md border-2 border-dashed border-[var(--color-accent)]"
+                      style={{
+                        background:
+                          'color-mix(in oklab, var(--color-accent) 10%, transparent)',
+                      }}
+                    />
+                    <span className="absolute -top-5 left-0 text-[10px] font-medium text-[var(--color-muted)]">
+                      Vaga 2,50 × 5,00 m
+                    </span>
+                  </div>
+                ) : null}
                 {showHuman ? (
                   <div
                     className="absolute bottom-0 transition-[left] duration-300 ease-out"
@@ -652,15 +826,20 @@ export function ComparisonCanvas({
                   const offset = overlayOffsetPx(
                     alignment,
                     size.widthPx,
-                    maxWidthPx,
+                    overlayStageWidthPx,
                   )
                   const isFront = frontCar === index
+                  const verticalOffset =
+                    view === 'top'
+                      ? (contentHeightPx - size.heightPx) / 2
+                      : 0
                   return (
                     <div
                       key={car.id}
                       className="absolute bottom-0 transition-[left,opacity] duration-300 ease-out"
                       style={{
                         left: offset,
+                        bottom: verticalOffset,
                         zIndex: isFront ? 2 : 1,
                         opacity: isFront ? 1 : opacity,
                       }}
@@ -712,6 +891,28 @@ export function ComparisonCanvas({
                   <HumanScaleReference heightMm={humanHeightMm} scale={scale} />
                 ) : null}
                 <div className="relative flex flex-col items-center gap-2">
+                  {showParkingOverlay ? (
+                    <div
+                      className="pointer-events-none absolute"
+                      style={{
+                        left: (size1.widthPx - parkingWidthPx) / 2,
+                        bottom: (size1.heightPx - parkingHeightPx) / 2,
+                        width: parkingWidthPx,
+                        height: parkingHeightPx,
+                        zIndex: 0,
+                      }}
+                      data-testid="parking-spot-overlay-1"
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="h-full w-full rounded-md border-2 border-dashed border-[var(--color-accent)]"
+                        style={{
+                          background:
+                            'color-mix(in oklab, var(--color-accent) 10%, transparent)',
+                        }}
+                      />
+                    </div>
+                  ) : null}
                   <CarGraphic
                     car={car1}
                     view={view}
@@ -733,6 +934,28 @@ export function ComparisonCanvas({
                   ) : null}
                 </div>
                 <div className="relative flex flex-col items-center gap-2">
+                  {showParkingOverlay ? (
+                    <div
+                      className="pointer-events-none absolute"
+                      style={{
+                        left: (size2.widthPx - parkingWidthPx) / 2,
+                        bottom: (size2.heightPx - parkingHeightPx) / 2,
+                        width: parkingWidthPx,
+                        height: parkingHeightPx,
+                        zIndex: 0,
+                      }}
+                      data-testid="parking-spot-overlay-2"
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="h-full w-full rounded-md border-2 border-dashed border-[var(--color-accent)]"
+                        style={{
+                          background:
+                            'color-mix(in oklab, var(--color-accent) 10%, transparent)',
+                        }}
+                      />
+                    </div>
+                  ) : null}
                   <CarGraphic
                     car={car2}
                     view={view}

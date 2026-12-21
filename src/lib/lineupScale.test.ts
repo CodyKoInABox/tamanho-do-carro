@@ -23,11 +23,13 @@ describe('lineupScale', () => {
     expect(lineupColorAt(5)).toBe(LINEUP_COLORS[1])
   })
 
-  it('shares the length-based pixelsPerMm scale for side view', () => {
+  it('shares the length-based pixelsPerMm scale for side and top views', () => {
     const cars = [dolphinMini, yuanPro, haval, jetour]
-    const scale = lineupPixelsPerMm(cars, 'side', 800, 48)
-    expect(scale).toBe(pixelsPerMm(cars, 800, 48))
-    expect(scale).toBeGreaterThan(0)
+    const side = lineupPixelsPerMm(cars, 'side', 800, 48)
+    const top = lineupPixelsPerMm(cars, 'top', 800, 48)
+    expect(side).toBe(pixelsPerMm(cars, 800, 48))
+    expect(top).toBe(side)
+    expect(side).toBeGreaterThan(0)
   })
 
   it('scales front/rear by the widest car (with mirrors)', () => {

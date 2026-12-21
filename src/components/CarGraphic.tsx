@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import {
   buildSideBodyPaths,
+  buildTopBodyPaths,
   orthoProfileGeometry,
   shadeHex,
   sideProfileFeatures,
   sideProfileGeometry,
+  topProfileGeometry,
 } from '../lib/carProfiles'
 import {
   graphicSizeMm,
@@ -615,6 +617,207 @@ function OrthoSilhouette({
   )
 }
 
+function TopSilhouette({
+  car,
+  color,
+}: {
+  car: CarModel
+  color: string
+}) {
+  const geometry = topProfileGeometry(car)
+  const features = sideProfileFeatures(car)
+  const paths = buildTopBodyPaths(car, geometry, features)
+  const {
+    lengthMm: L,
+    spanMm: S,
+    bodyWidthMm: W,
+    bodyTop,
+    bodyBottom,
+    midY,
+    mirrorSpan,
+    trunkStart,
+  } = paths
+  const { rearSpareTire, pickupBed, style, bodyType } = features
+
+  const dark = shadeHex(color, -28)
+  const light = shadeHex(color, 36)
+  const glass = '#7fa8bc'
+  const glassDark = '#4f7386'
+  const chrome = '#e8f0f4'
+  const tire = '#1a1f24'
+  const rim = '#c5ced6'
+
+  const mirrorY = Math.max(mirrorSpan * 0.15, S * 0.01)
+  const mirrorLen = Math.max(L * 0.045, 80)
+  const mirrorW = Math.max(mirrorSpan * 0.85, S * 0.02)
+  const mirrorX = paths.hoodEnd * 0.95
+
+  const spareR = Math.min(W * 0.22, L * 0.06)
+  const lightRx = Math.max(L * 0.018, 35)
+  const lightRy = Math.max(W * 0.06, 40)
+
+  return (
+    <g
+      data-testid="top-silhouette"
+      data-profile-style={style ?? 'default'}
+      data-length-mm={L}
+      data-span-mm={S}
+      data-body-width-mm={W}
+      data-body-top={bodyTop}
+      data-body-bottom={bodyBottom}
+      data-mirror-span={mirrorSpan}
+      data-spare-tire={rearSpareTire ? 'true' : 'false'}
+      data-pickup-bed={pickupBed ? 'true' : 'false'}
+    >
+      {/* Wing mirrors — extend from body edge out to the full mirror span */}
+      {mirrorSpan > 0 && (
+        <g data-testid="top-mirrors">
+          <rect
+            x={mirrorX}
+            y={0 + mirrorY}
+            width={mirrorLen}
+            height={mirrorW}
+            rx={mirrorW * 0.35}
+            fill={dark}
+          />
+          <rect
+            x={mirrorX}
+            y={S - mirrorY - mirrorW}
+            width={mirrorLen}
+            height={mirrorW}
+            rx={mirrorW * 0.35}
+            fill={dark}
+          />
+        </g>
+      )}
+      <path
+        d={paths.bodyPath}
+        fill={color}
+        stroke={dark}
+        strokeWidth={Math.max(S * 0.008, 12)}
+        strokeLinejoin="round"
+        data-testid="top-body"
+      />
+      <path
+        d={paths.windshieldPath}
+        fill={glass}
+        stroke={glassDark}
+        strokeWidth={Math.max(S * 0.004, 6)}
+        opacity={0.92}
+        data-testid="top-windshield"
+      />
+      <path
+        d={paths.roofPath}
+        fill={shadeHex(color, 18)}
+        stroke={dark}
+        strokeWidth={Math.max(S * 0.003, 5)}
+        opacity={0.55}
+        data-testid="top-roof"
+      />
+      <path
+        d={paths.rearGlassPath}
+        fill={glassDark}
+        stroke={glass}
+        strokeWidth={Math.max(S * 0.003, 5)}
+        opacity={0.85}
+        data-testid="top-rear-glass"
+      />
+      {pickupBed && paths.bedPath && (
+        <g data-testid="top-pickup-bed">
+          <path
+            d={paths.bedPath}
+            fill={dark}
+            opacity={0.28}
+            stroke={dark}
+            strokeWidth={Math.max(S * 0.005, 8)}
+          />
+          <line
+            x1={trunkStart + L * 0.04}
+            y1={midY}
+            x2={L - L * 0.04}
+            y2={midY}
+            stroke={light}
+            strokeWidth={Math.max(S * 0.004, 6)}
+            opacity={0.35}
+            strokeDasharray={`${L * 0.04} ${L * 0.03}`}
+          />
+        </g>
+      )}
+      {/* Headlights at front corners */}
+      <ellipse
+        cx={L * 0.05}
+        cy={bodyTop + W * 0.18}
+        rx={lightRx}
+        ry={lightRy}
+        fill={chrome}
+        stroke={dark}
+        strokeWidth={Math.max(S * 0.003, 5)}
+        data-testid="top-headlight-left"
+      />
+      <ellipse
+        cx={L * 0.05}
+        cy={bodyBottom - W * 0.18}
+        rx={lightRx}
+        ry={lightRy}
+        fill={chrome}
+        stroke={dark}
+        strokeWidth={Math.max(S * 0.003, 5)}
+        data-testid="top-headlight-right"
+      />
+      {/* Taillights at rear corners */}
+      <rect
+        x={L * 0.955}
+        y={bodyTop + W * 0.12}
+        width={L * 0.03}
+        height={W * 0.14}
+        rx={W * 0.03}
+        fill="#c23b3b"
+        stroke={dark}
+        strokeWidth={Math.max(S * 0.002, 4)}
+        data-testid="top-taillight-left"
+      />
+      <rect
+        x={L * 0.955}
+        y={bodyBottom - W * 0.26}
+        width={L * 0.03}
+        height={W * 0.14}
+        rx={W * 0.03}
+        fill="#c23b3b"
+        stroke={dark}
+        strokeWidth={Math.max(S * 0.002, 4)}
+        data-testid="top-taillight-right"
+      />
+      {rearSpareTire && (
+        <g data-testid="top-spare-tire">
+          <circle
+            cx={L - spareR * 0.9}
+            cy={midY}
+            r={spareR}
+            fill={tire}
+            stroke={dark}
+            strokeWidth={Math.max(S * 0.005, 8)}
+          />
+          <circle
+            cx={L - spareR * 0.9}
+            cy={midY}
+            r={spareR * 0.55}
+            fill={rim}
+            stroke={dark}
+            strokeWidth={Math.max(S * 0.003, 5)}
+          />
+          <circle
+            cx={L - spareR * 0.9}
+            cy={midY}
+            r={spareR * 0.18}
+            fill={dark}
+          />
+        </g>
+      )}
+      <title>{`${car.brand} ${car.model} · vista superior · ${bodyType}${style ? ` / ${style}` : ''}`}</title>
+    </g>
+  )
+}
+
 function SilhouetteSvg({
   car,
   view,
@@ -659,6 +862,8 @@ function SilhouetteSvg({
     >
       {view === 'side' ? (
         <SideSilhouette car={car} color={fill} />
+      ) : view === 'top' ? (
+        <TopSilhouette car={car} color={fill} />
       ) : (
         <OrthoSilhouette car={car} view={view} color={fill} />
       )}

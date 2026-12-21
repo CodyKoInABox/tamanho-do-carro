@@ -3,11 +3,14 @@ import { getCarById } from '../data/cars'
 import { axleLayout, resolveGroundClearanceMm } from './axleLayout'
 import {
   buildSideBodyPaths,
+  buildTopBodyPaths,
+  footprintAreaM2,
   isClosedAeroGrille,
   orthoProfileGeometry,
   resolveProfileStyle,
   sideProfileFeatures,
   sideProfileGeometry,
+  topProfileGeometry,
 } from './carProfiles'
 
 const tank300 = getCarById('gwm-tank-300')!
@@ -162,5 +165,52 @@ describe('buildSideBodyPaths', () => {
     expect(pickup.bodyPath).not.toEqual(offroad.bodyPath)
     expect(pickup.bodyPath).toContain('Z')
     expect(offroad.windowPath.length).toBeGreaterThan(10)
+  })
+})
+
+describe('topProfileGeometry / footprintAreaM2', () => {
+  it('uses length × widthWithMirrors with body centered to exact widthMm', () => {
+    const top = topProfileGeometry(dolphinMini)
+    expect(top.lengthMm).toBe(dolphinMini.dimensions.lengthMm)
+    expect(top.bodyWidthMm).toBe(dolphinMini.dimensions.widthMm)
+    expect(top.spanMm).toBe(dolphinMini.dimensions.widthWithMirrorsMm)
+    expect(top.mirrorSpan).toBeGreaterThan(0)
+    expect(top.bodyTop).toBeCloseTo(top.mirrorSpan, 8)
+    expect(top.bodyBottom - top.bodyTop).toBeCloseTo(top.bodyWidthMm, 8)
+    expect(top.bodyBottom + top.mirrorSpan).toBeCloseTo(top.spanMm, 8)
+  })
+
+  it('computes footprint area as lengthMm × widthMm / 1_000_000', () => {
+    const expected =
+      (hilux.dimensions.lengthMm * hilux.dimensions.widthMm) / 1_000_000
+    expect(footprintAreaM2(hilux)).toBeCloseTo(expected, 10)
+    expect(footprintAreaM2(dolphinMini)).toBeCloseTo(
+      (dolphinMini.dimensions.lengthMm * dolphinMini.dimensions.widthMm) /
+        1_000_000,
+      10,
+    )
+  })
+})
+
+describe('buildTopBodyPaths', () => {
+  it('emits pickup bed and spare-tire-ready paths for archetypes', () => {
+    const pickup = buildTopBodyPaths(hilux)
+    expect(pickup.bedPath.length).toBeGreaterThan(10)
+    expect(pickup.bodyPath).toContain('Z')
+    expect(pickup.windshieldPath).toContain('Z')
+    expect(pickup.spanMm).toBe(
+      hilux.dimensions.widthWithMirrorsMm ?? hilux.dimensions.widthMm,
+    )
+    expect(pickup.bodyWidthMm).toBe(hilux.dimensions.widthMm)
+
+    const compact = buildTopBodyPaths(strada)
+    expect(compact.bedPath.length).toBeGreaterThan(10)
+
+    const hatch = buildTopBodyPaths(dolphinMini)
+    expect(hatch.bedPath).toBe('')
+
+    const offroad = buildTopBodyPaths(tank300)
+    expect(offroad.bedPath).toBe('')
+    expect(sideProfileFeatures(tank300).rearSpareTire).toBe(true)
   })
 })
