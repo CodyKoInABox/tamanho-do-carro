@@ -92,6 +92,19 @@ export function formatOptionalNumber(
   return `${value.toLocaleString('pt-BR')} ${unit}`
 }
 
+/** Length × width in meters, pt-BR (e.g. `4,08 m × 1,78 m`). */
+export function formatProportionalDims(dims: {
+  lengthMm: number
+  widthMm: number
+}): string {
+  const toM = (mm: number) =>
+    (mm / 1000).toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  return `${toM(dims.lengthMm)} m × ${toM(dims.widthMm)} m`
+}
+
 /** Format a footprint area in m² (pt-BR), e.g. `7,25 m²`. */
 export function formatAreaM2(areaM2: number): string {
   const formatted = areaM2.toLocaleString('pt-BR', {

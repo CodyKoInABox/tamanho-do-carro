@@ -5,6 +5,7 @@ export interface ShortcutRow {
 
 /** Portuguese copy for the keyboard shortcuts help overlay. */
 export const KEYBOARD_SHORTCUTS: ShortcutRow[] = [
+  { keys: ['Ctrl', 'K'], description: 'Abrir / fechar a paleta de comandos' },
   { keys: ['1'], description: 'Vista Lateral' },
   { keys: ['2'], description: 'Vista Frontal' },
   { keys: ['3'], description: 'Vista Traseira' },
