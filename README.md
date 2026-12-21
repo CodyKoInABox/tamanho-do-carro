@@ -15,7 +15,7 @@ Aplicação web inspirada no [carsized.com](https://www.carsized.com), focada no
 
 - [x] Scaffold do frontend, tooling e CI
 - [x] Catálogo de carros brasileiros (tipos, dados, utilitários)
-- [ ] Motor de comparação visual (canvas)
+- [x] Motor de comparação visual (canvas)
 - [ ] Seleção e overlay de modelos
 - [ ] Compartilhamento de comparações
 

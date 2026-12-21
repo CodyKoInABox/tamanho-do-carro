@@ -1,0 +1,507 @@
+import { ArrowLeftRight, BringToFront } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { getCarGraphicSizePx, type CarView } from '../lib/carGraphic'
+import { pixelsPerMm } from '../lib/dimensions'
+import { formatCmLabel, formatDeltaBadge } from '../lib/format'
+import type { CarModel } from '../types/car'
+import { CarGraphic } from './CarGraphic'
+
+export type ComparisonMode = 'overlay' | 'side-by-side'
+export type OverlayAlignment = 'rear' | 'center' | 'front'
+
+export const CAR1_COLOR = '#0f766e'
+export const CAR2_COLOR = '#c2410c'
+
+const VIEW_OPTIONS: { id: CarView; label: string }[] = [
+  { id: 'side', label: 'Lateral' },
+  { id: 'front', label: 'Frontal' },
+  { id: 'rear', label: 'Traseira' },
+]
+
+const MODE_OPTIONS: { id: ComparisonMode; label: string }[] = [
+  { id: 'overlay', label: 'Sobrepor' },
+  { id: 'side-by-side', label: 'Lado a lado' },
+]
+
+const ALIGN_OPTIONS: { id: OverlayAlignment; label: string }[] = [
+  { id: 'rear', label: 'Traseira' },
+  { id: 'center', label: 'Centro' },
+  { id: 'front', label: 'Frente' },
+]
+
+export interface ComparisonCanvasProps {
+  car1: CarModel
+  car2: CarModel
+  /** Optional controlled view; defaults to side. */
+  view?: CarView
+  onViewChange?: (view: CarView) => void
+  className?: string
+}
+
+function SegmentedControl<T extends string>({
+  legend,
+  options,
+  value,
+  onChange,
+  name,
+}: {
+  legend: string
+  options: { id: T; label: string }[]
+  value: T
+  onChange: (next: T) => void
+  name: string
+}) {
+  return (
+    <fieldset className="min-w-0" name={name}>
+      <legend className="sr-only">{legend}</legend>
+      <div className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+        {options.map((option) => {
+          const active = option.id === value
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(option.id)}
+              className={
+                active
+                  ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-white transition'
+                  : 'rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
+              }
+            >
+              {option.label}
+            </button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+function DimensionCallouts({
+  car1,
+  car2,
+  view,
+}: {
+  car1: CarModel
+  car2: CarModel
+  view: CarView
+}) {
+  const primaryKey = view === 'side' ? 'lengthMm' : 'widthMm'
+  const primaryLabel = view === 'side' ? 'Comprimento' : 'Largura'
+  const aPrimary = car1.dimensions[primaryKey]
+  const bPrimary = car2.dimensions[primaryKey]
+  const aHeight = car1.dimensions.heightMm
+  const bHeight = car2.dimensions.heightMm
+
+  const mirrorA = car1.dimensions.widthWithMirrorsMm
+  const mirrorB = car2.dimensions.widthWithMirrorsMm
+
+  return (
+    <div
+      className="grid gap-3 sm:grid-cols-2"
+      data-testid="dimension-callouts"
+    >
+      <CalloutCard
+        title={`Carro 1 · ${car1.brand} ${car1.model}`}
+        color={CAR1_COLOR}
+        rows={[
+          { label: primaryLabel, value: formatCmLabel(aPrimary) },
+          ...(view !== 'side' && mirrorA
+            ? [
+                {
+                  label: 'Com espelhos',
+                  value: formatCmLabel(mirrorA),
+                },
+              ]
+            : []),
+          { label: 'Altura', value: formatCmLabel(aHeight) },
+        ]}
+        deltas={[
+          {
+            label: primaryLabel,
+            value: formatDeltaBadge(aPrimary, bPrimary),
+            positive: aPrimary >= bPrimary,
+          },
+          {
+            label: 'Altura',
+            value: formatDeltaBadge(aHeight, bHeight),
+            positive: aHeight >= bHeight,
+          },
+        ]}
+      />
+      <CalloutCard
+        title={`Carro 2 · ${car2.brand} ${car2.model}`}
+        color={CAR2_COLOR}
+        rows={[
+          { label: primaryLabel, value: formatCmLabel(bPrimary) },
+          ...(view !== 'side' && mirrorB
+            ? [
+                {
+                  label: 'Com espelhos',
+                  value: formatCmLabel(mirrorB),
+                },
+              ]
+            : []),
+          { label: 'Altura', value: formatCmLabel(bHeight) },
+        ]}
+        deltas={[
+          {
+            label: primaryLabel,
+            value: formatDeltaBadge(bPrimary, aPrimary),
+            positive: bPrimary >= aPrimary,
+          },
+          {
+            label: 'Altura',
+            value: formatDeltaBadge(bHeight, aHeight),
+            positive: bHeight >= aHeight,
+          },
+        ]}
+      />
+    </div>
+  )
+}
+
+function CalloutCard({
+  title,
+  color,
+  rows,
+  deltas,
+}: {
+  title: string
+  color: string
+  rows: { label: string; value: string }[]
+  deltas: { label: string; value: string; positive: boolean }[]
+}) {
+  return (
+    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span
+          className="inline-block size-2.5 rounded-full"
+          style={{ backgroundColor: color }}
+          aria-hidden="true"
+        />
+        <p className="font-display text-sm font-semibold text-[var(--color-ink)]">
+          {title}
+        </p>
+      </div>
+      <dl className="space-y-1 text-sm">
+        {rows.map((row) => (
+          <div key={row.label} className="flex justify-between gap-3">
+            <dt className="text-[var(--color-muted)]">{row.label}</dt>
+            <dd className="font-medium tabular-nums text-[var(--color-ink)]">
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {deltas.map((delta) => (
+          <span
+            key={delta.label}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold tabular-nums text-white"
+            style={{ backgroundColor: color }}
+            title={`Diferença de ${delta.label.toLowerCase()}`}
+          >
+            {delta.label}: {delta.value}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function overlayOffsetPx(
+  alignment: OverlayAlignment,
+  carWidthPx: number,
+  maxWidthPx: number,
+): number {
+  if (alignment === 'front') return 0
+  if (alignment === 'rear') return maxWidthPx - carWidthPx
+  return (maxWidthPx - carWidthPx) / 2
+}
+
+/**
+ * Carsized-inspired true-to-scale comparison canvas with overlay / side-by-side
+ * modes, view switcher, dimension callouts, and metric scale bar.
+ */
+export function ComparisonCanvas({
+  car1,
+  car2,
+  view: controlledView,
+  onViewChange,
+  className,
+}: ComparisonCanvasProps) {
+  const [internalView, setInternalView] = useState<CarView>('side')
+  const view = controlledView ?? internalView
+  const setView = (next: CarView) => {
+    onViewChange?.(next)
+    if (controlledView === undefined) setInternalView(next)
+  }
+
+  const [mode, setMode] = useState<ComparisonMode>('overlay')
+  const [alignment, setAlignment] = useState<OverlayAlignment>('rear')
+  const [opacity, setOpacity] = useState(0.55)
+  const [frontCar, setFrontCar] = useState<1 | 2>(2)
+
+  const stageRef = useRef<HTMLDivElement>(null)
+  const [stageWidth, setStageWidth] = useState(720)
+
+  useEffect(() => {
+    const node = stageRef.current
+    if (!node) return
+
+    const update = () => {
+      setStageWidth(node.clientWidth || 720)
+    }
+    update()
+
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  const paddingPx = 48
+  const scale = useMemo(() => {
+    if (view === 'side') {
+      return pixelsPerMm([car1, car2], stageWidth, paddingPx)
+    }
+    // Front/rear: scale so the widest (with mirrors) fits.
+    const maxWidthMm = Math.max(
+      car1.dimensions.widthWithMirrorsMm ?? car1.dimensions.widthMm,
+      car2.dimensions.widthWithMirrorsMm ?? car2.dimensions.widthMm,
+    )
+    const usable = Math.max(stageWidth - paddingPx * 2, 0)
+    return maxWidthMm > 0 ? usable / maxWidthMm : 0
+  }, [car1, car2, stageWidth, view])
+
+  const size1 = getCarGraphicSizePx(car1, view, scale)
+  const size2 = getCarGraphicSizePx(car2, view, scale)
+  const maxWidthPx = Math.max(size1.widthPx, size2.widthPx)
+  const maxHeightPx = Math.max(size1.heightPx, size2.heightPx)
+  const meterPx = 1000 * scale
+
+  const stageHeight = Math.max(maxHeightPx + 72, 220)
+
+  const carsInPaintOrder: Array<{ car: CarModel; index: 1 | 2; color: string }> =
+    frontCar === 1
+      ? [
+          { car: car2, index: 2, color: CAR2_COLOR },
+          { car: car1, index: 1, color: CAR1_COLOR },
+        ]
+      : [
+          { car: car1, index: 1, color: CAR1_COLOR },
+          { car: car2, index: 2, color: CAR2_COLOR },
+        ]
+
+  return (
+    <section
+      className={className}
+      aria-label="Canvas de comparação visual de carros"
+      data-testid="comparison-canvas"
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedControl
+            legend="Vista"
+            name="view"
+            options={VIEW_OPTIONS}
+            value={view}
+            onChange={setView}
+          />
+          <SegmentedControl
+            legend="Modo"
+            name="mode"
+            options={MODE_OPTIONS}
+            value={mode}
+            onChange={setMode}
+          />
+        </div>
+
+        {mode === 'overlay' && (
+          <div className="flex flex-wrap items-center gap-3">
+            <SegmentedControl
+              legend="Alinhamento"
+              name="alignment"
+              options={ALIGN_OPTIONS}
+              value={alignment}
+              onChange={setAlignment}
+            />
+            <label className="flex min-w-[10rem] flex-1 items-center gap-2 text-sm text-[var(--color-muted)] sm:max-w-xs">
+              <span className="shrink-0">Opacidade</span>
+              <input
+                type="range"
+                min={0.2}
+                max={1}
+                step={0.05}
+                value={opacity}
+                onChange={(event) => setOpacity(Number(event.target.value))}
+                aria-label="Opacidade do carro de fundo"
+                className="w-full accent-[var(--color-accent)]"
+              />
+              <span className="w-10 tabular-nums">
+                {Math.round(opacity * 100)}%
+              </span>
+            </label>
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+              onClick={() => setFrontCar((current) => (current === 1 ? 2 : 1))}
+              aria-label={`Trazer Carro ${frontCar === 1 ? 2 : 1} para frente`}
+            >
+              <BringToFront className="size-4" aria-hidden="true" />
+              Carro {frontCar === 1 ? 2 : 1} na frente
+            </button>
+          </div>
+        )}
+
+        <div
+          ref={stageRef}
+          className="animate-grid relative overflow-x-auto overflow-y-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]"
+          data-testid="comparison-stage"
+          data-mode={mode}
+          data-view={view}
+          data-alignment={alignment}
+        >
+          <div
+            className="pointer-events-none absolute inset-0 opacity-60"
+            style={{
+              backgroundImage: `
+                linear-gradient(to right, var(--color-grid) 1px, transparent 1px),
+                linear-gradient(to bottom, var(--color-grid) 1px, transparent 1px)
+              `,
+              backgroundSize: '32px 32px',
+            }}
+            aria-hidden="true"
+          />
+
+          <div
+            className="relative mx-auto"
+            style={{
+              width: mode === 'side-by-side' ? '100%' : maxWidthPx + paddingPx * 2,
+              minWidth: '100%',
+              height: stageHeight,
+              paddingLeft: paddingPx,
+              paddingRight: paddingPx,
+            }}
+          >
+            {/* Ground baseline */}
+            <div
+              className="absolute right-6 left-6 border-t border-[var(--color-border)]"
+              style={{ bottom: 36 }}
+              aria-hidden="true"
+            />
+
+            {mode === 'overlay' ? (
+              <div
+                className="absolute"
+                style={{
+                  left: paddingPx,
+                  bottom: 36,
+                  width: maxWidthPx,
+                  height: maxHeightPx,
+                }}
+                data-testid="overlay-layer"
+              >
+                {carsInPaintOrder.map(({ car, index, color }) => {
+                  const size = index === 1 ? size1 : size2
+                  const offset = overlayOffsetPx(
+                    alignment,
+                    size.widthPx,
+                    maxWidthPx,
+                  )
+                  const isFront = frontCar === index
+                  return (
+                    <div
+                      key={car.id}
+                      className="absolute bottom-0 transition-[left,opacity] duration-300 ease-out"
+                      style={{
+                        left: offset,
+                        zIndex: isFront ? 2 : 1,
+                        opacity: isFront ? 1 : opacity,
+                      }}
+                      data-testid={`overlay-car-${index}`}
+                      data-front={isFront ? 'true' : 'false'}
+                    >
+                      <CarGraphic
+                        car={car}
+                        view={view}
+                        scale={scale}
+                        color={color}
+                        opacity={1}
+                        label={`Carro ${index}: ${car.brand} ${car.model}`}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div
+                className="absolute inset-x-0 flex items-end justify-center gap-6 px-4 sm:gap-10"
+                style={{ bottom: 36, height: maxHeightPx }}
+                data-testid="side-by-side-layer"
+              >
+                <div className="flex flex-col items-center gap-2">
+                  <CarGraphic
+                    car={car1}
+                    view={view}
+                    scale={scale}
+                    color={CAR1_COLOR}
+                    label={`Carro 1: ${car1.brand} ${car1.model}`}
+                  />
+                </div>
+                <div className="flex flex-col items-center gap-2">
+                  <CarGraphic
+                    car={car2}
+                    view={view}
+                    scale={scale}
+                    color={CAR2_COLOR}
+                    label={`Carro 2: ${car2.brand} ${car2.model}`}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Metric scale bar */}
+            {meterPx > 8 && (
+              <div
+                className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-end gap-2 text-[11px] text-[var(--color-muted)]"
+                aria-hidden="true"
+                data-testid="scale-bar"
+              >
+                <div
+                  className="border-b-2 border-[var(--color-ink)]"
+                  style={{ width: meterPx, height: 8 }}
+                />
+                <span className="font-medium tabular-nums">1 m</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <DimensionCallouts car1={car1} car2={car2} view={view} />
+
+        <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--color-muted)]">
+          <span className="inline-flex items-center gap-2">
+            <span
+              className="size-2.5 rounded-full"
+              style={{ backgroundColor: CAR1_COLOR }}
+            />
+            Carro 1
+          </span>
+          <ArrowLeftRight className="size-3.5 opacity-50" aria-hidden="true" />
+          <span className="inline-flex items-center gap-2">
+            <span
+              className="size-2.5 rounded-full"
+              style={{ backgroundColor: CAR2_COLOR }}
+            />
+            Carro 2
+          </span>
+          <span className="text-xs sm:ml-auto">
+            Escala verdadeira · {scale > 0 ? `${(scale * 1000).toFixed(1)} px/m` : '—'}
+          </span>
+        </div>
+      </div>
+    </section>
+  )
+}

@@ -1,0 +1,125 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { getCarById } from '../data/cars'
+import { getCarGraphicSizePx } from '../lib/carGraphic'
+import { pixelsPerMm } from '../lib/dimensions'
+import { formatCmLabel, formatDeltaBadge } from '../lib/format'
+import { ComparisonCanvas } from './ComparisonCanvas'
+
+const dolphinMini = getCarById('byd-dolphin-mini')!
+const kwid = getCarById('renault-kwid')!
+
+describe('format helpers', () => {
+  it('formats Brazilian centimeter labels and delta badges', () => {
+    expect(formatCmLabel(4075)).toBe('407,5 cm')
+    expect(formatDeltaBadge(4075, 3731)).toBe('+34,4 cm')
+    expect(formatDeltaBadge(3731, 4075)).toBe('−34,4 cm')
+  })
+})
+
+describe('ComparisonCanvas', () => {
+  it('switches between Lateral, Frontal and Traseira views', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const stage = screen.getByTestId('comparison-stage')
+    expect(stage).toHaveAttribute('data-view', 'side')
+
+    const viewGroup = screen.getByRole('group', { name: 'Vista' })
+    await user.click(within(viewGroup).getByRole('button', { name: 'Frontal' }))
+    expect(stage).toHaveAttribute('data-view', 'front')
+
+    await user.click(
+      within(viewGroup).getByRole('button', { name: 'Traseira' }),
+    )
+    expect(stage).toHaveAttribute('data-view', 'rear')
+
+    await user.click(within(viewGroup).getByRole('button', { name: 'Lateral' }))
+    expect(stage).toHaveAttribute('data-view', 'side')
+  })
+
+
+  it('switches between Sobrepor and Lado a lado modes', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const stage = screen.getByTestId('comparison-stage')
+    expect(stage).toHaveAttribute('data-mode', 'overlay')
+    expect(screen.getByTestId('overlay-layer')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Lado a lado' }))
+    expect(stage).toHaveAttribute('data-mode', 'side-by-side')
+    expect(screen.getByTestId('side-by-side-layer')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Sobrepor' }))
+    expect(stage).toHaveAttribute('data-mode', 'overlay')
+  })
+
+  it('switches overlay alignment between Traseira, Centro and Frente', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const stage = screen.getByTestId('comparison-stage')
+    expect(stage).toHaveAttribute('data-alignment', 'rear')
+
+    // Alignment control uses the same labels as the view switcher for
+    // Traseira; scope clicks to the alignment fieldset via aria group.
+    const alignGroup = screen.getByRole('group', { name: 'Alinhamento' })
+    await user.click(within(alignGroup).getByRole('button', { name: 'Centro' }))
+    expect(stage).toHaveAttribute('data-alignment', 'center')
+
+    await user.click(within(alignGroup).getByRole('button', { name: 'Frente' }))
+    expect(stage).toHaveAttribute('data-alignment', 'front')
+
+    await user.click(
+      within(alignGroup).getByRole('button', { name: 'Traseira' }),
+    )
+    expect(stage).toHaveAttribute('data-alignment', 'rear')
+  })
+
+  it('brings the other car to the front in overlay mode', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.getByTestId('overlay-car-2')).toHaveAttribute(
+      'data-front',
+      'true',
+    )
+    expect(screen.getByTestId('overlay-car-1')).toHaveAttribute(
+      'data-front',
+      'false',
+    )
+
+    await user.click(
+      screen.getByRole('button', { name: 'Trazer Carro 1 para frente' }),
+    )
+
+    expect(screen.getByTestId('overlay-car-1')).toHaveAttribute(
+      'data-front',
+      'true',
+    )
+    expect(screen.getByTestId('overlay-car-2')).toHaveAttribute(
+      'data-front',
+      'false',
+    )
+  })
+
+  it('shows dimension callouts and a 1 m scale bar', () => {
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.getByTestId('dimension-callouts')).toBeInTheDocument()
+    expect(screen.getByText(/Carro 1 · BYD Dolphin Mini/)).toBeInTheDocument()
+    expect(screen.getByText(/Carro 2 · Renault Kwid/)).toBeInTheDocument()
+    expect(screen.getByTestId('scale-bar')).toHaveTextContent('1 m')
+  })
+
+  it('keeps longer car strictly wider in side view under shared scale', () => {
+    const scale = pixelsPerMm([dolphinMini, kwid], 800)
+    const a = getCarGraphicSizePx(dolphinMini, 'side', scale)
+    const b = getCarGraphicSizePx(kwid, 'side', scale)
+    expect(a.widthPx).toBeGreaterThan(b.widthPx)
+    expect(a.heightPx).toBeGreaterThan(0)
+    expect(b.heightPx).toBeGreaterThan(0)
+  })
+})
