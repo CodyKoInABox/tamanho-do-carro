@@ -31,6 +31,11 @@ export interface CarDimensions {
   trunkLiters?: number
   curbWeightKg?: number
   tireDiameterMm?: number
+  /**
+   * Official kerb-to-kerb turning circle diameter in meters, when published.
+   * When omitted, street-maneuver UX estimates from wheelbase.
+   */
+  turningCircleM?: number
 }
 
 /**

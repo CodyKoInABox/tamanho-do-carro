@@ -142,6 +142,15 @@ describe('GarageFitChecker', () => {
     expect(screen.getByTestId('carro-1-door-oneside')).toBeInTheDocument()
   })
 
+  it('renderiza o visualizador Portão estreito & retorno abaixo da vaga', () => {
+    render(<GarageFitChecker car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.getByTestId('street-maneuver-card')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Portão estreito & retorno' }),
+    ).toBeInTheDocument()
+  })
+
   it('copia o link desta vaga com tab=garagem e dimensões', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)
