@@ -150,4 +150,33 @@ describe('CarSelectorBar', () => {
     expect(onCopyLink).toHaveBeenCalledTimes(1)
     expect(screen.getByText('Link copiado!')).toBeInTheDocument()
   })
+
+  it('mostra botões de salvar na garagem e chama onToggleSaved', async () => {
+    const user = userEvent.setup()
+    const onToggleSaved = vi.fn()
+
+    render(
+      <CarSelectorBar
+        car1={dolphinMini}
+        car2={kwid}
+        onChangeCar1={vi.fn()}
+        onChangeCar2={vi.fn()}
+        onSwap={vi.fn()}
+        onRandom={vi.fn()}
+        onCopyLink={vi.fn()}
+        savedCarIds={[dolphinMini.id]}
+        onToggleSaved={onToggleSaved}
+      />,
+    )
+
+    const saveCar1 = screen.getByTestId('save-car-selector-carro-1')
+    const saveCar2 = screen.getByTestId('save-car-selector-carro-2')
+    expect(saveCar1).toHaveAttribute('data-saved', 'true')
+    expect(saveCar1).toHaveTextContent('Salvo')
+    expect(saveCar2).toHaveAttribute('data-saved', 'false')
+    expect(saveCar2).toHaveTextContent('Salvar')
+
+    await user.click(saveCar2)
+    expect(onToggleSaved).toHaveBeenCalledWith(kwid.id)
+  })
 })

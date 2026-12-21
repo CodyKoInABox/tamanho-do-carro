@@ -3,6 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { comparisonPresets } from './data/presets'
+import {
+  RECENT_COMPARISONS_STORAGE_KEY,
+  SAVED_CARS_STORAGE_KEY,
+} from './lib/garageStorage'
 import { THEME_STORAGE_KEY } from './lib/theme'
 
 beforeEach(() => {
@@ -233,5 +237,87 @@ describe('App', () => {
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+  })
+
+  it('salva um carro na Minha Garagem e carrega como Carro 1 / Carro 2', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(screen.getByTestId('minha-garagem')).toBeInTheDocument()
+    expect(screen.getByTestId('minha-garagem-empty')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('save-car-selector-carro-1'))
+    expect(screen.getByTestId('save-car-selector-carro-1')).toHaveAttribute(
+      'data-saved',
+      'true',
+    )
+    expect(screen.getByTestId('minha-garagem-badge')).toHaveTextContent('1')
+    expect(JSON.parse(window.localStorage.getItem(SAVED_CARS_STORAGE_KEY)!)).toEqual([
+      'byd-dolphin-mini',
+    ])
+
+    await user.click(screen.getByTestId('minha-garagem-toggle'))
+    await user.click(screen.getByTestId('garagem-use-car2-byd-dolphin-mini'))
+
+    const canvas = screen.getByTestId('comparison-canvas')
+    expect(
+      within(canvas).getByText(/Carro 2 · BYD Dolphin Mini/),
+    ).toBeInTheDocument()
+
+    // Swap selection via garagem Carro 1 after saving another model.
+    await user.click(
+      screen.getByRole('button', { name: /Trocar Carro 1:/ }),
+    )
+    await user.type(screen.getByTestId('car-picker-search'), 'hilux')
+    await user.click(screen.getByTestId('car-option-toyota-hilux'))
+    await user.click(screen.getByTestId('save-car-selector-carro-1'))
+
+    await user.click(screen.getByTestId('garagem-use-car1-toyota-hilux'))
+    expect(
+      within(screen.getByTestId('comparison-canvas')).getByText(
+        /Carro 1 · Toyota Hilux/,
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('registra comparações recentes e restaura o par com um clique', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    // Default pair is not recorded until the user changes the comparison.
+    expect(
+      window.localStorage.getItem(RECENT_COMPARISONS_STORAGE_KEY),
+    ).toBeNull()
+
+    const second = comparisonPresets[1]
+    await user.click(screen.getByRole('button', { name: second.title }))
+
+    const stored = JSON.parse(
+      window.localStorage.getItem(RECENT_COMPARISONS_STORAGE_KEY)!,
+    ) as Array<{ car1Id: string; car2Id: string }>
+    expect(stored[0]).toEqual({
+      car1Id: second.carIds[0],
+      car2Id: second.carIds[1],
+    })
+
+    // Change again so the previous pair stays in history for restore.
+    await user.click(
+      screen.getByRole('button', { name: comparisonPresets[0].title }),
+    )
+
+    await user.click(screen.getByTestId('minha-garagem-toggle'))
+    await user.click(
+      screen.getByTestId(
+        `garagem-recent-${second.carIds[0]}-${second.carIds[1]}`,
+      ),
+    )
+
+    const canvas = screen.getByTestId('comparison-canvas')
+    expect(
+      within(canvas).getByText(/Carro 1 · GWM Haval H6/),
+    ).toBeInTheDocument()
+    expect(
+      within(canvas).getByText(/Carro 2 · Toyota Corolla Cross/),
+    ).toBeInTheDocument()
   })
 })

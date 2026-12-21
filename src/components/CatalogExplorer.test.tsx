@@ -93,4 +93,24 @@ describe('CatalogExplorer', () => {
     await user.click(screen.getByTestId('use-as-car2-vw-tera-table'))
     expect(onUseAsCar2).toHaveBeenCalledWith('vw-tera')
   })
+
+  it('shows save-to-garage controls and toggles favorites', async () => {
+    const user = userEvent.setup()
+    const onToggleSaved = vi.fn()
+    render(
+      <CatalogExplorer
+        onUseAsCar1={vi.fn()}
+        onUseAsCar2={vi.fn()}
+        savedCarIds={['vw-tera']}
+        onToggleSaved={onToggleSaved}
+      />,
+    )
+
+    await user.type(screen.getByTestId('catalog-search'), 'tera')
+    const saveBtn = screen.getByTestId('save-car-catalog-vw-tera-table')
+    expect(saveBtn).toHaveAttribute('data-saved', 'true')
+
+    await user.click(saveBtn)
+    expect(onToggleSaved).toHaveBeenCalledWith('vw-tera')
+  })
 })
