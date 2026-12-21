@@ -49,6 +49,7 @@ import {
   pickRandomCarPair,
   syncAppUrl,
   type AppUrlState,
+  type GarageUrlState,
 } from './lib/urlState'
 import type { CarModel } from './types/car'
 
@@ -108,8 +109,22 @@ function App() {
   const [calibrateCarId, setCalibrateCarId] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [pickerSlot, setPickerSlot] = useState<1 | 2 | null>(null)
+  const [garageFocus, setGarageFocus] = useState(initial.tab === 'garagem')
+  const [garageUrlState, setGarageUrlState] = useState<GarageUrlState>(
+    initial.garage,
+  )
 
   const { allCars, upsertCar, deleteCustomCar, getById } = useCustomCars()
+
+  useEffect(() => {
+    if (!garageFocus) return
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById('garage-fit-checker')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [garageFocus])
 
   const pair = useMemo(() => {
     const resolved = resolvePair(car1Id, car2Id, getById)
@@ -177,15 +192,19 @@ function App() {
   }
 
   useEffect(() => {
+    const tab =
+      garageFocus && appMode === 'compare'
+        ? ('garagem' as const)
+        : appModeToTab(appMode)
     syncAppUrl({
-      tab: appModeToTab(appMode),
+      tab,
       comparison: { car1Id, car2Id, view, mode },
       lineup: {
         carIds: lineupCarIds,
         view: lineupView,
         layout: lineupLayoutToParam(lineupLayout),
       },
-      garage: initial.garage,
+      garage: garageUrlState,
     })
   }, [
     appMode,
@@ -196,7 +215,8 @@ function App() {
     lineupCarIds,
     lineupView,
     lineupLayout,
-    initial.garage,
+    garageFocus,
+    garageUrlState,
   ])
 
   function rememberComparison(next1: string, next2: string) {
@@ -428,19 +448,28 @@ function App() {
           >
             <ModeTab
               active={appMode === 'compare'}
-              onClick={() => setAppMode('compare')}
+              onClick={() => {
+                setGarageFocus(false)
+                setAppMode('compare')
+              }}
               label="Comparar"
               testId="tab-compare"
             />
             <ModeTab
               active={appMode === 'lineup'}
-              onClick={() => setAppMode('lineup')}
+              onClick={() => {
+                setGarageFocus(false)
+                setAppMode('lineup')
+              }}
               label="Linha (até 4)"
               testId="tab-lineup"
             />
             <ModeTab
               active={appMode === 'explore'}
-              onClick={() => setAppMode('explore')}
+              onClick={() => {
+                setGarageFocus(false)
+                setAppMode('explore')
+              }}
               label="Explorar catálogo"
               testId="tab-explore"
             />
@@ -583,7 +612,13 @@ function App() {
                     onCompareWithCar1={useAsCar1}
                     onCompareWithCar2={useAsCar2}
                   />
-                  <GarageFitChecker car1={pair[0]} car2={pair[1]} />
+                  <GarageFitChecker
+                    car1={pair[0]}
+                    car2={pair[1]}
+                    initialGarage={initial.garage}
+                    comparisonUrl={{ car1Id, car2Id, view, mode }}
+                    onGarageChange={setGarageUrlState}
+                  />
                 </div>
               </>
             ) : (
