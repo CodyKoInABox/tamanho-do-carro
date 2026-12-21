@@ -102,12 +102,14 @@ body {
 }
 
 dialog.car-picker-dialog:modal,
-dialog.photo-calibration-dialog:modal {
+dialog.photo-calibration-dialog:modal,
+dialog.car-detail-dialog:modal {
   overscroll-behavior: contain;
 }
 
 dialog.car-picker-dialog::backdrop,
-dialog.photo-calibration-dialog::backdrop {
+dialog.photo-calibration-dialog::backdrop,
+dialog.car-detail-dialog::backdrop {
   background: color-mix(in oklab, #0f1418 48%, transparent);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -115,6 +117,7 @@ dialog.photo-calibration-dialog::backdrop {
 }
 
 .dark dialog.car-picker-dialog::backdrop,
-.dark dialog.photo-calibration-dialog::backdrop {
+.dark dialog.photo-calibration-dialog::backdrop,
+.dark dialog.car-detail-dialog::backdrop {
   background: color-mix(in oklab, #020617 72%, transparent);
 }

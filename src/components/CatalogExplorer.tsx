@@ -38,6 +38,7 @@ import {
   type MaxDimensionCaps,
 } from '../lib/similarity'
 import type { BodyType, CarModel, Powertrain } from '../types/car'
+import { CarDetailModal } from './CarDetailModal'
 import { CarGraphic } from './CarGraphic'
 import { DimensionRankings } from './DimensionRankings'
 import { SaveCarButton } from './SaveCarButton'
@@ -116,6 +117,8 @@ export interface CatalogExplorerProps {
   onComparePair?: (car1Id: string, car2Id: string) => void
   /** Open a collection’s cars in the Linha tab (up to 4). */
   onOpenLineup?: (carIds: string[]) => void
+  /** Append a single car to the Linha tab (from the detail sheet). */
+  onAddToLineup?: (carId: string) => void
   savedCarIds?: string[]
   onToggleSaved?: (carId: string) => void
   /** Combined catalog (custom + built-in). Defaults to built-in `cars`. */
@@ -131,6 +134,7 @@ export function CatalogExplorer({
   onUseAsCar2,
   onComparePair,
   onOpenLineup,
+  onAddToLineup,
   savedCarIds = [],
   onToggleSaved,
   catalog = cars,
@@ -151,6 +155,7 @@ export function CatalogExplorer({
   const [activeDimPreset, setActiveDimPreset] = useState<
     DimensionPresetId | null
   >(null)
+  const [detailCar, setDetailCar] = useState<CarModel | null>(null)
 
   const brands = useMemo(() => listBrands(catalog), [catalog])
   const catalogById = useMemo(() => {
@@ -684,6 +689,7 @@ export function CatalogExplorer({
                 car={car}
                 onUseAsCar1={onUseAsCar1}
                 onUseAsCar2={onUseAsCar2}
+                onOpenDetail={setDetailCar}
                 saved={savedCarIds.includes(car.id)}
                 onToggleSaved={onToggleSaved}
               />
@@ -768,9 +774,14 @@ export function CatalogExplorer({
                 >
                   <td className="px-3 py-3 align-top">
                     <div className="flex flex-col gap-1.5">
-                      <span className="font-display font-semibold text-[var(--color-ink)]">
+                      <button
+                        type="button"
+                        onClick={() => setDetailCar(car)}
+                        className="w-fit text-left font-display font-semibold text-[var(--color-ink)] transition hover:text-[var(--color-accent)] hover:underline"
+                        data-testid={`catalog-open-detail-title-${car.id}-table`}
+                      >
                         {car.brand} {car.model}
-                      </span>
+                      </button>
                       <span className="text-xs text-[var(--color-muted)]">
                         {formatYearRange(car.yearStart, car.yearEnd)} ·{' '}
                         {car.generation}
@@ -804,6 +815,7 @@ export function CatalogExplorer({
                       car={car}
                       onUseAsCar1={onUseAsCar1}
                       onUseAsCar2={onUseAsCar2}
+                      onOpenDetail={setDetailCar}
                       saved={savedCarIds.includes(car.id)}
                       onToggleSaved={onToggleSaved}
                       testIdSuffix="table"
@@ -815,6 +827,18 @@ export function CatalogExplorer({
           </tbody>
         </table>
       </div>
+
+      <CarDetailModal
+        open={detailCar !== null}
+        car={detailCar}
+        onClose={() => setDetailCar(null)}
+        onUseAsCar1={onUseAsCar1}
+        onUseAsCar2={onUseAsCar2}
+        onAddToLineup={onAddToLineup}
+        savedCarIds={savedCarIds}
+        onToggleSaved={onToggleSaved}
+        catalog={catalog}
+      />
     </section>
   )
 }
@@ -1138,6 +1162,7 @@ function ActionButtons({
   car,
   onUseAsCar1,
   onUseAsCar2,
+  onOpenDetail,
   saved,
   onToggleSaved,
   testIdSuffix,
@@ -1145,12 +1170,23 @@ function ActionButtons({
   car: CarModel
   onUseAsCar1: (carId: string) => void
   onUseAsCar2: (carId: string) => void
+  onOpenDetail?: (car: CarModel) => void
   saved?: boolean
   onToggleSaved?: (carId: string) => void
   testIdSuffix: 'table' | 'card'
 }) {
   return (
     <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center">
+      {onOpenDetail ? (
+        <button
+          type="button"
+          onClick={() => onOpenDetail(car)}
+          className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]"
+          data-testid={`catalog-ver-ficha-${car.id}-${testIdSuffix}`}
+        >
+          Ver ficha
+        </button>
+      ) : null}
       {onToggleSaved ? (
         <SaveCarButton
           carId={car.id}
@@ -1185,12 +1221,14 @@ function CatalogCard({
   car,
   onUseAsCar1,
   onUseAsCar2,
+  onOpenDetail,
   saved,
   onToggleSaved,
 }: {
   car: CarModel
   onUseAsCar1: (carId: string) => void
   onUseAsCar2: (carId: string) => void
+  onOpenDetail: (car: CarModel) => void
   saved?: boolean
   onToggleSaved?: (carId: string) => void
 }) {
@@ -1204,9 +1242,16 @@ function CatalogCard({
       <div className="flex flex-col gap-3 px-4 pb-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <h2 className="font-display text-base font-semibold text-[var(--color-ink)]">
-              {car.brand} {car.model}
-            </h2>
+            <button
+              type="button"
+              onClick={() => onOpenDetail(car)}
+              className="w-fit text-left font-display text-base font-semibold text-[var(--color-ink)] transition hover:text-[var(--color-accent)] hover:underline"
+              data-testid={`catalog-open-detail-title-${car.id}-card`}
+            >
+              <h2 className="font-display text-base font-semibold">
+                {car.brand} {car.model}
+              </h2>
+            </button>
             <p className="text-xs text-[var(--color-muted)]">
               {formatYearRange(car.yearStart, car.yearEnd)} · {car.generation}
             </p>
@@ -1255,6 +1300,7 @@ function CatalogCard({
           car={car}
           onUseAsCar1={onUseAsCar1}
           onUseAsCar2={onUseAsCar2}
+          onOpenDetail={onOpenDetail}
           testIdSuffix="card"
         />
       </div>

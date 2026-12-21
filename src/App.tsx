@@ -490,6 +490,15 @@ function App() {
               setGarageFocus(false)
               setAppMode('lineup')
             }}
+            onAddToLineup={(carId) => {
+              setLineupCarIds((current) => {
+                if (current.includes(carId)) return current
+                if (current.length < 4) return [...current, carId]
+                return [...current.slice(0, -1), carId]
+              })
+              setGarageFocus(false)
+              setAppMode('lineup')
+            }}
             savedCarIds={savedCarIds}
             onToggleSaved={handleToggleSaved}
           />
