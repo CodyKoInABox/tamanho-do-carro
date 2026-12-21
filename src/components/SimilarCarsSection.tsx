@@ -1,7 +1,13 @@
 import { useMemo, useState } from 'react'
 import { cars } from '../data/cars'
 import { BODY_TYPE_LABELS } from '../lib/labels'
-import { findSimilarCars } from '../lib/similarity'
+import {
+  findSmartReplacements,
+  SMART_GOAL_OPTIONS,
+  type GoalChipTone,
+  type SmartGoalId,
+  type SmartReplacementMatch,
+} from '../lib/similarity'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
@@ -18,12 +24,13 @@ export interface SimilarCarsSectionProps {
 
 type TargetSlot = 'a' | 'b'
 
-function formatShortDeltaCm(deltaMm: number, label: string): string {
-  const cm = Math.round(deltaMm / 10)
-  const abs = Math.abs(cm).toLocaleString('pt-BR')
-  if (cm > 0) return `+${abs} cm ${label}`
-  if (cm < 0) return `−${abs} cm ${label}`
-  return `0 cm ${label}`
+const GOAL_CHIP_TONE_CLASS: Record<GoalChipTone, string> = {
+  positive:
+    'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
+  caution:
+    'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200',
+  neutral:
+    'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-muted)]',
 }
 
 function scrollToComparisonCanvas() {
@@ -31,8 +38,76 @@ function scrollToComparisonCanvas() {
   canvas?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+function goalHeadline(goalId: SmartGoalId): { title: string; blurb: string } {
+  if (goalId === 'similar-size') {
+    return {
+      title: 'Carros de tamanho parecido',
+      blurb:
+        'Os 6 modelos mais próximos em comprimento, largura, altura e entre-eixos — prontos para trocar na comparação.',
+    }
+  }
+  const option = SMART_GOAL_OPTIONS.find((goal) => goal.id === goalId)
+  return {
+    title: 'Substituto Inteligente',
+    blurb:
+      option?.description ??
+      'Encontre carros brasileiros que melhoram o seu uso real com um clique.',
+  }
+}
+
+function targetPhrase(goalId: SmartGoalId): string {
+  switch (goalId) {
+    case 'more-trunk':
+      return 'Mais mala que'
+    case 'smaller-garage':
+      return 'Menores que'
+    case 'higher-clearance':
+      return 'Mais altos que'
+    case 'narrower-spot':
+      return 'Mais estreitos que'
+    case 'city-agile':
+      return 'Mais ágeis que'
+    case 'similar-size':
+    default:
+      return 'Parecidos com'
+  }
+}
+
+function emptyMessage(goalId: SmartGoalId): string {
+  if (goalId === 'similar-size') {
+    return 'Nenhum modelo parecido encontrado com esses filtros.'
+  }
+  return 'Nenhum substituto encontrado para esse objetivo com os filtros atuais.'
+}
+
+function MatchBadge({ match }: { match: SmartReplacementMatch }) {
+  if (match.goalId === 'similar-size') {
+    return (
+      <span
+        className="shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent)]"
+        data-testid={`similar-pct-${match.car.id}`}
+      >
+        {match.similarityPct}% parecido
+      </span>
+    )
+  }
+
+  const primary = match.goalChips[0]
+  if (!primary) return null
+
+  return (
+    <span
+      className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums ${GOAL_CHIP_TONE_CLASS[primary.tone]}`}
+      data-testid={`similar-goal-badge-${match.car.id}`}
+    >
+      {primary.label}
+    </span>
+  )
+}
+
 /**
- * Discover catalog cars with similar exterior dimensions to Carro A or B.
+ * Discover catalog cars with similar exterior dimensions to Carro A or B,
+ * or smart goal-based replacements (Substituto Inteligente).
  * Quick actions swap the opposite comparison slot and scroll back to the canvas.
  */
 export function SimilarCarsSection({
@@ -45,18 +120,21 @@ export function SimilarCarsSection({
 }: SimilarCarsSectionProps) {
   const [targetSlot, setTargetSlot] = useState<TargetSlot>('a')
   const [sameBodyType, setSameBodyType] = useState(false)
+  const [goal, setGoal] = useState<SmartGoalId>('similar-size')
 
   const target = targetSlot === 'a' ? car1 : car2
   const targetColor = targetSlot === 'a' ? CAR1_COLOR : CAR2_COLOR
+  const { title, blurb } = goalHeadline(goal)
 
   const matches = useMemo(
     () =>
-      findSimilarCars(target, catalog, {
+      findSmartReplacements(target, catalog, {
         limit: 6,
         excludeIds: [car1.id, car2.id],
         sameBodyType,
+        goal,
       }),
-    [target, car1.id, car2.id, sameBodyType, catalog],
+    [target, car1.id, car2.id, sameBodyType, catalog, goal],
   )
 
   function handleCompareWithA(carId: string) {
@@ -86,15 +164,20 @@ export function SimilarCarsSection({
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
+          <p
+            className="text-xs font-semibold tracking-[0.08em] text-[var(--color-muted)] uppercase"
+            data-testid="similar-smart-eyebrow"
+          >
+            Substituto Inteligente
+          </p>
           <h2
             id="similar-cars-title"
-            className="font-display text-xl font-bold tracking-tight text-[var(--color-ink)] sm:text-2xl"
+            className="mt-1 font-display text-xl font-bold tracking-tight text-[var(--color-ink)] sm:text-2xl"
           >
-            Carros de tamanho parecido
+            {title}
           </h2>
           <p className="mt-1 max-w-xl text-sm text-[var(--color-muted)]">
-            Os 6 modelos mais próximos em comprimento, largura, altura e
-            entre-eixos — prontos para trocar na comparação.
+            {blurb}
           </p>
         </div>
 
@@ -147,11 +230,37 @@ export function SimilarCarsSection({
         </div>
       </div>
 
+      <fieldset className="mt-4" data-testid="similar-goal-chips">
+        <legend className="sr-only">Objetivo do substituto inteligente</legend>
+        <div className="flex flex-wrap gap-2">
+          {SMART_GOAL_OPTIONS.map((option) => {
+            const active = option.id === goal
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                title={option.description}
+                data-testid={`similar-goal-${option.id}`}
+                onClick={() => setGoal(option.id)}
+                className={
+                  active
+                    ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--color-on-accent)] sm:text-sm'
+                    : 'rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-1.5 text-xs font-medium text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)] sm:text-sm'
+                }
+              >
+                {option.label}
+              </button>
+            )
+          })}
+        </div>
+      </fieldset>
+
       <p
         className="mt-4 text-sm text-[var(--color-muted)]"
         data-testid="similar-target-label"
       >
-        Parecidos com{' '}
+        {targetPhrase(goal)}{' '}
         <span className="font-semibold text-[var(--color-ink)]">
           <span
             className="mr-1.5 inline-block size-2 rounded-full align-middle"
@@ -167,17 +276,18 @@ export function SimilarCarsSection({
           className="mt-5 rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-8 text-center text-sm text-[var(--color-muted)]"
           data-testid="similar-cars-empty"
         >
-          Nenhum modelo parecido encontrado com esses filtros.
+          {emptyMessage(goal)}
         </p>
       ) : (
         <ul
           className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
           data-testid="similar-cars-grid"
-          aria-label="Carros de tamanho parecido"
+          aria-label={title}
         >
           {matches.map((match) => {
             const scale =
               180 / Math.max(match.car.dimensions.lengthMm, 1)
+
             return (
               <li key={match.car.id}>
                 <article
@@ -193,12 +303,7 @@ export function SimilarCarsSection({
                         {BODY_TYPE_LABELS[match.car.bodyType]}
                       </p>
                     </div>
-                    <span
-                      className="shrink-0 rounded-full bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent)]"
-                      data-testid={`similar-pct-${match.car.id}`}
-                    >
-                      {match.similarityPct}% parecido
-                    </span>
+                    <MatchBadge match={match} />
                   </div>
 
                   <div
@@ -216,22 +321,20 @@ export function SimilarCarsSection({
                     />
                   </div>
 
-                  <p
-                    className="flex flex-wrap gap-x-2 gap-y-1 text-xs tabular-nums text-[var(--color-muted)]"
+                  <ul
+                    className="flex list-none flex-wrap gap-1.5 p-0"
                     data-testid={`similar-deltas-${match.car.id}`}
                   >
-                    <span>
-                      {formatShortDeltaCm(match.deltaLengthMm, 'comp.')}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {formatShortDeltaCm(match.deltaWidthMm, 'larg.')}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {formatShortDeltaCm(match.deltaHeightMm, 'alt.')}
-                    </span>
-                  </p>
+                    {match.goalChips.map((chip) => (
+                      <li
+                        key={chip.key}
+                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums ${GOAL_CHIP_TONE_CLASS[chip.tone]}`}
+                        data-testid={`similar-chip-${match.car.id}-${chip.key}`}
+                      >
+                        {chip.label}
+                      </li>
+                    ))}
+                  </ul>
 
                   <div className="mt-auto flex flex-wrap gap-2">
                     <button
