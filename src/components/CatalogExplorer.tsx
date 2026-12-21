@@ -1,4 +1,11 @@
-import { ArrowDownAZ, ChevronDown, ParkingSquare, Ruler, Search } from 'lucide-react'
+import {
+  ArrowDownAZ,
+  ChevronDown,
+  ParkingSquare,
+  Ruler,
+  Search,
+  Sparkles,
+} from 'lucide-react'
 import {
   useEffect,
   useMemo,
@@ -58,6 +65,7 @@ import { CarDetailModal } from './CarDetailModal'
 import { CarGraphic } from './CarGraphic'
 import { CuratedCollections } from './CuratedCollections'
 import { DimensionRankings } from './DimensionRankings'
+import { IdealCarFinderModal } from './IdealCarFinderModal'
 import { SaveCarButton } from './SaveCarButton'
 
 type LengthInputUnit = Extract<LinearUnit, 'cm' | 'm'>
@@ -235,6 +243,7 @@ export function CatalogExplorer({
     DimensionPresetId | null
   >(null)
   const [detailCar, setDetailCar] = useState<CarModel | null>(null)
+  const [idealFinderOpen, setIdealFinderOpen] = useState(false)
 
   const [garageFilterActive, setGarageFilterActive] = useState(false)
   const [garageFilterMode, setGarageFilterMode] =
@@ -486,17 +495,28 @@ export function CatalogExplorer({
       className="animate-fade-up-delay flex flex-col gap-6"
       data-testid="catalog-explorer"
     >
-      <div>
-        <h1
-          id="catalogo-titulo"
-          className="font-display text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl"
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1
+            id="catalogo-titulo"
+            className="font-display text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl"
+          >
+            Explorar catálogo
+          </h1>
+          <p className="mt-3 max-w-2xl text-base text-[var(--color-muted)] sm:text-lg">
+            Pesquise, filtre e ordene os modelos brasileiros — depois use
+            qualquer carro na comparação visual com um clique.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIdealFinderOpen(true)}
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--color-on-accent)] transition hover:opacity-90"
+          data-testid="catalog-ideal-car-finder-open"
         >
-          Explorar catálogo
-        </h1>
-        <p className="mt-3 max-w-2xl text-base text-[var(--color-muted)] sm:text-lg">
-          Pesquise, filtre e ordene os modelos brasileiros — depois use qualquer
-          carro na comparação visual com um clique.
-        </p>
+          <Sparkles className="size-4 shrink-0" aria-hidden="true" />
+          Qual carro ideal pra mim?
+        </button>
       </div>
 
       <CuratedCollections
@@ -1181,6 +1201,15 @@ export function CatalogExplorer({
         onAddToLineup={onAddToLineup}
         savedCarIds={savedCarIds}
         onToggleSaved={onToggleSaved}
+        catalog={catalog}
+      />
+
+      <IdealCarFinderModal
+        open={idealFinderOpen}
+        onClose={() => setIdealFinderOpen(false)}
+        onUseAsCar1={onUseAsCar1}
+        onUseAsCar2={onUseAsCar2}
+        onComparePair={onComparePair}
         catalog={catalog}
       />
     </section>
