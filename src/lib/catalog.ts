@@ -21,7 +21,9 @@ export type CatalogSortKey =
   | 'length'
   | 'width'
   | 'height'
+  | 'wheelbase'
   | 'trunk'
+  | 'weight'
 
 export type CatalogSortDirection = 'asc' | 'desc'
 
@@ -93,8 +95,12 @@ function sortValue(car: CarModel, sortBy: CatalogSortKey): number | string {
       return car.dimensions.widthMm
     case 'height':
       return car.dimensions.heightMm
+    case 'wheelbase':
+      return car.dimensions.wheelbaseMm
     case 'trunk':
       return car.dimensions.trunkLiters ?? Number.NEGATIVE_INFINITY
+    case 'weight':
+      return car.dimensions.curbWeightKg ?? Number.NEGATIVE_INFINITY
   }
 }
 
