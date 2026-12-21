@@ -12,6 +12,7 @@ import {
   hasPhotoForView,
   type CarView,
 } from '../lib/carGraphic'
+import { hasLocalCustomPhotoOnCar } from '../lib/customPhotoStorage'
 import { footprintAreaM2 } from '../lib/carProfiles'
 import {
   DEFAULT_BR_PARKING_SPOT,
@@ -360,6 +361,7 @@ function ScaleSourceBadge({
   preferSilhouette: boolean
 }) {
   const showingPhoto = !preferSilhouette && hasPhotoForView(car, view)
+  const isLocal = showingPhoto && hasLocalCustomPhotoOnCar(car, view)
   const attribution = car.visual.photoAttribution
   const sourceUrl = car.visual.photoSourceUrl
 
@@ -371,6 +373,18 @@ function ScaleSourceBadge({
         data-source="silhouette"
       >
         <span>Silhueta proporcional em escala</span>
+      </p>
+    )
+  }
+
+  if (isLocal) {
+    return (
+      <p
+        className="text-[11px] font-medium text-[var(--color-accent)]"
+        data-testid="scale-source-badge"
+        data-source="local-photo"
+      >
+        <span>Foto local em escala</span>
       </p>
     )
   }

@@ -12,10 +12,17 @@ import {
   MultiCarLineup,
   type LineupLayout,
 } from './components/MultiCarLineup'
+import { PhotoCalibrationModal } from './components/PhotoCalibrationModal'
 import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
 import type { CarView } from './lib/carGraphic'
+import {
+  hasCustomPhoto,
+  loadAllCustomPhotos,
+  mergeCarWithCustomPhotos,
+  toCustomPhotoView,
+} from './lib/customPhotoStorage'
 import {
   clearRecentComparisons,
   loadRecentComparisons,
@@ -88,10 +95,54 @@ function App() {
   const [recentComparisons, setRecentComparisons] = useState<
     RecentComparison[]
   >(() => loadRecentComparisons())
+  const [customPhotoRevision, setCustomPhotoRevision] = useState(0)
+  const [calibrateCarId, setCalibrateCarId] = useState<string | null>(null)
 
-  const pair = useMemo(() => resolvePair(car1Id, car2Id), [car1Id, car2Id])
+  const pair = useMemo(() => {
+    const resolved = resolvePair(car1Id, car2Id)
+    if (!resolved) return null
+    return [
+      mergeCarWithCustomPhotos(resolved[0]),
+      mergeCarWithCustomPhotos(resolved[1]),
+    ] as [CarModel, CarModel]
+    // customPhotoRevision forces re-merge after local photo apply/remove.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- revision bump
+  }, [car1Id, car2Id, customPhotoRevision])
+
+  const localPhotoCarIds = useMemo(() => {
+    const ids: string[] = []
+    for (const id of [car1Id, car2Id, ...lineupCarIds]) {
+      if (
+        hasCustomPhoto(id, 'side') ||
+        hasCustomPhoto(id, 'front') ||
+        hasCustomPhoto(id, 'rear')
+      ) {
+        if (!ids.includes(id)) ids.push(id)
+      }
+    }
+    for (const key of Object.keys(loadAllCustomPhotos())) {
+      const id = key.split(':')[0]
+      if (id && !ids.includes(id)) ids.push(id)
+    }
+    return ids
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- revision bump
+  }, [car1Id, car2Id, lineupCarIds, customPhotoRevision])
+
+  const calibrateCar = useMemo(() => {
+    if (!calibrateCarId) return null
+    const fromPair = pair?.find((car) => car.id === calibrateCarId)
+    if (fromPair) return fromPair
+    const catalog = getCarById(calibrateCarId)
+    return catalog ? mergeCarWithCustomPhotos(catalog) : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- revision bump
+  }, [calibrateCarId, pair, customPhotoRevision])
+
   const activePresetId = matchingPresetId(car1Id, car2Id)
   const activePreset = comparisonPresets.find((p) => p.id === activePresetId)
+
+  function bumpCustomPhotos() {
+    setCustomPhotoRevision((tick) => tick + 1)
+  }
 
   useEffect(() => {
     syncAppUrl({
@@ -299,6 +350,8 @@ function App() {
               onLayoutChange={setLineupLayout}
               onCopyLink={copyLineupShareLink}
               onCompareFirstTwo={compareLineupFirstTwo}
+              customPhotoRevision={customPhotoRevision}
+              onCustomPhotosChange={bumpCustomPhotos}
             />
           </div>
         ) : (
@@ -367,6 +420,8 @@ function App() {
                   onCopyLink={copyShareLink}
                   savedCarIds={savedCarIds}
                   onToggleSaved={handleToggleSaved}
+                  onCalibratePhoto={setCalibrateCarId}
+                  localPhotoCarIds={localPhotoCarIds}
                 />
                 <MinhaGaragem
                   savedCarIds={savedCarIds}
@@ -398,6 +453,21 @@ function App() {
           </section>
         )}
       </main>
+
+      {calibrateCar && (
+        <PhotoCalibrationModal
+          key={`compare-photo-${calibrateCar.id}-${toCustomPhotoView(
+            appMode === 'lineup' ? lineupView : view,
+          )}`}
+          open
+          car={calibrateCar}
+          initialView={toCustomPhotoView(
+            appMode === 'lineup' ? lineupView : view,
+          )}
+          onClose={() => setCalibrateCarId(null)}
+          onApplied={() => bumpCustomPhotos()}
+        />
+      )}
     </div>
   )
 }
