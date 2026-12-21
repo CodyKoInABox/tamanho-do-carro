@@ -18,7 +18,7 @@ Aplicação web inspirada no [carsized.com](https://www.carsized.com), focada no
 - [x] Motor de comparação visual (canvas)
 - [x] Seleção e overlay de modelos
 - [x] Compartilhamento de comparações
-- [ ] Tabela de especificações e checagem de garagem
+- [x] Tabela de especificações e checagem de garagem
 
 ## Desenvolvimento local
 
