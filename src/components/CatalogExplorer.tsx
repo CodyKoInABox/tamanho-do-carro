@@ -16,6 +16,12 @@ import {
   type CatalogSortKey,
 } from '../lib/catalog'
 import {
+  getBrandCounts,
+  matchesEraFilter,
+  matchesSmartSearch,
+  type EraFilter,
+} from '../lib/catalogSearch'
+import {
   CATALOG_GARAGE_PRESETS,
   defaultBrazilianParkingBounds,
   evaluateCarGarageFit,
@@ -150,6 +156,29 @@ const GARAGE_MODE_OPTIONS: {
   { id: 'comfortable', label: 'Cabe com folga' },
 ]
 
+const ERA_FILTER_OPTIONS: {
+  id: EraFilter
+  label: string
+  title: string
+}[] = [
+  { id: 'all', label: 'Todos', title: 'Todas as épocas' },
+  {
+    id: 'classics',
+    label: 'Clássicos',
+    title: 'Clássicos (até 2009)',
+  },
+  {
+    id: '2010s',
+    label: 'Anos 2010',
+    title: 'Anos 2010',
+  },
+  {
+    id: 'modern',
+    label: 'Atuais 2020+',
+    title: 'Atuais (2020+)',
+  },
+]
+
 const GARAGE_FIT_BADGE_STYLES: Record<GarageFitFilterStatus, string> = {
   comfortable:
     'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:text-emerald-300',
@@ -190,6 +219,7 @@ export function CatalogExplorer({
 }: CatalogExplorerProps) {
   const [query, setQuery] = useState('')
   const [brand, setBrand] = useState('')
+  const [era, setEra] = useState<EraFilter>('all')
   const [bodyType, setBodyType] = useState<'' | BodyType>('')
   const [powertrain, setPowertrain] = useState<'' | Powertrain>('')
   const [missingOnly, setMissingOnly] = useState(false)
@@ -224,7 +254,7 @@ export function CatalogExplorer({
     return matchCatalogGaragePreset(saved.lengthMm, saved.widthMm)
   })
 
-  const brands = useMemo(() => listBrands(catalog), [catalog])
+  const brandCounts = useMemo(() => getBrandCounts(catalog), [catalog])
   const catalogById = useMemo(() => {
     const map = new Map<string, CarModel>()
     for (const car of catalog) map.set(car.id, car)
@@ -283,8 +313,10 @@ export function CatalogExplorer({
   }, [garageFilterActive, garageBounds])
 
   const baseResults = useMemo(() => {
-    const searched = searchCars(catalog, {
-      query,
+    const smartFiltered = catalog.filter(
+      (car) => matchesSmartSearch(car, query) && matchesEraFilter(car, era),
+    )
+    const searched = searchCars(smartFiltered, {
       filters: {
         brand: brand || undefined,
         bodyType: bodyType || undefined,
@@ -300,6 +332,7 @@ export function CatalogExplorer({
   }, [
     catalog,
     query,
+    era,
     brand,
     bodyType,
     powertrain,
@@ -323,6 +356,7 @@ export function CatalogExplorer({
   const hasActiveFilters =
     Boolean(query.trim()) ||
     Boolean(brand) ||
+    era !== 'all' ||
     Boolean(bodyType) ||
     Boolean(powertrain) ||
     missingOnly ||
@@ -351,6 +385,7 @@ export function CatalogExplorer({
   function clearFilters() {
     setQuery('')
     setBrand('')
+    setEra('all')
     setBodyType('')
     setPowertrain('')
     setMissingOnly(false)
@@ -524,10 +559,10 @@ export function CatalogExplorer({
             onChange={setBrand}
             testId="catalog-filter-brand"
           >
-            <option value="">Todas</option>
-            {brands.map((name) => (
+            <option value="">Todas as marcas ({catalog.length})</option>
+            {brandCounts.map(({ brand: name, count }) => (
               <option key={name} value={name}>
-                {name}
+                {name} ({count})
               </option>
             ))}
           </FilterSelect>
@@ -576,6 +611,42 @@ export function CatalogExplorer({
               </option>
             ))}
           </FilterSelect>
+        </div>
+
+        <div
+          className="flex flex-col gap-1.5"
+          data-testid="catalog-era-filter"
+        >
+          <span className="text-xs font-medium text-[var(--color-muted)]">
+            Época
+          </span>
+          <div
+            className="flex flex-wrap gap-2"
+            role="radiogroup"
+            aria-label="Filtrar por época"
+          >
+            {ERA_FILTER_OPTIONS.map((option) => {
+              const active = era === option.id
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  title={option.title}
+                  onClick={() => setEra(option.id)}
+                  data-testid={`catalog-era-${option.id}`}
+                  className={
+                    active
+                      ? 'rounded-full bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--color-on-accent)]'
+                      : 'rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-1.5 text-xs font-medium text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]'
+                  }
+                >
+                  {option.label}
+                </button>
+              )
+            })}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">

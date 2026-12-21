@@ -8,6 +8,11 @@ import {
   CATALOG_GARAGE_BOUNDS_STORAGE_KEY,
   filterCarsByGarage,
 } from '../lib/catalogGarageFilter'
+import {
+  getBrandCounts,
+  matchesEraFilter,
+  matchesSmartSearch,
+} from '../lib/catalogSearch'
 import { filterByMaxDimensions } from '../lib/similarity'
 import * as wikiPhoto from '../lib/wikiPhoto'
 import { CatalogExplorer } from './CatalogExplorer'
@@ -152,6 +157,103 @@ describe('CatalogExplorer', () => {
     for (const row of rows) {
       expect(within(row).getByText(/Fora do CarSized/i)).toBeInTheDocument()
     }
+  })
+
+  it('shows brand options with counts and filters by Marca', async () => {
+    const user = userEvent.setup()
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    const brandSelect = screen.getByTestId('catalog-filter-brand')
+    expect(brandSelect).toHaveDisplayValue(`Todas as marcas (${cars.length})`)
+
+    const counts = getBrandCounts(cars)
+    const byd = counts.find((item) => item.brand === 'BYD')!
+    expect(
+      within(brandSelect).getByRole('option', {
+        name: `BYD (${byd.count})`,
+      }),
+    ).toBeInTheDocument()
+
+    await user.selectOptions(brandSelect, 'Volkswagen')
+    const expected = cars.filter((car) => car.brand === 'Volkswagen')
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(expected.length),
+    )
+    for (const row of screen.getAllByTestId(/catalog-row-/)) {
+      expect(within(row).getByText(/Volkswagen/)).toBeInTheDocument()
+    }
+  })
+
+  it('filters by Época pills and clears them with Limpar filtros', async () => {
+    const user = userEvent.setup()
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    expect(screen.getByTestId('catalog-era-filter')).toBeInTheDocument()
+    expect(screen.getByTestId('catalog-era-all')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+
+    await user.click(screen.getByTestId('catalog-era-classics'))
+    const classics = cars.filter((car) => matchesEraFilter(car, 'classics'))
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(classics.length),
+    )
+    expect(screen.getByTestId('catalog-row-vw-fusca')).toBeInTheDocument()
+    expect(screen.queryByTestId('catalog-row-vw-tera')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('catalog-era-modern'))
+    const modern = cars.filter((car) => matchesEraFilter(car, 'modern'))
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(modern.length),
+    )
+    expect(screen.getByTestId('catalog-row-vw-tera')).toBeInTheDocument()
+    expect(screen.queryByTestId('catalog-row-vw-fusca')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('catalog-clear-filters'))
+    expect(screen.getByTestId('catalog-era-all')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(cars.length),
+    )
+  })
+
+  it('supports smart search aliases and hyphen-insensitive models', async () => {
+    const user = userEvent.setup()
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    const search = screen.getByTestId('catalog-search')
+    expect(search).toHaveAttribute(
+      'placeholder',
+      'Buscar marca, modelo, segmento…',
+    )
+
+    await user.type(search, 'vw suv')
+    const vwSuv = cars.filter((car) => matchesSmartSearch(car, 'vw suv'))
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(vwSuv.length),
+    )
+    expect(screen.getByTestId('catalog-row-vw-t-cross')).toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'tcross')
+    expect(screen.getByTestId('catalog-row-vw-t-cross')).toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'corola')
+    expect(screen.getByTestId('catalog-row-toyota-corolla')).toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, 'fusca')
+    expect(screen.getByTestId('catalog-row-vw-fusca')).toBeInTheDocument()
   })
 
   it('sorts by comprimento when selected', async () => {
