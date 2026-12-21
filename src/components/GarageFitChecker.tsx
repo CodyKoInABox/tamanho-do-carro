@@ -25,6 +25,7 @@ import {
 import type { CarModel } from '../types/car'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
 import { DoubleGarageCard } from './DoubleGarageCard'
+import { EverydayLimitsCard } from './EverydayLimitsCard'
 import { MallParkingCard } from './MallParkingCard'
 import { ParallelParkingCard } from './ParallelParkingCard'
 import { ParkingLiftCard } from './ParkingLiftCard'
@@ -1016,6 +1017,7 @@ export function GarageFitChecker({
     <MallParkingCard car1={car1} car2={car2} className="mt-8" />
     <DoubleGarageCard car1={car1} car2={car2} className="mt-8" />
     <ParkingLiftCard car1={car1} car2={car2} className="mt-8" />
+    <EverydayLimitsCard car1={car1} car2={car2} className="mt-8" />
     </>
   )
 }
