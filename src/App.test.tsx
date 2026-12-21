@@ -159,4 +159,43 @@ describe('App', () => {
     expect(window.location.search).toContain('view=front')
     expect(window.location.search).toContain('mode=side-by-side')
   })
+
+  it('alterna para Explorar catálogo e usa um carro na comparação', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(screen.getByTestId('app-mode-tabs')).toBeInTheDocument()
+    await user.click(screen.getByTestId('tab-explore'))
+
+    expect(screen.getByTestId('catalog-explorer')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Explorar catálogo' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByTestId('comparison-canvas')).not.toBeInTheDocument()
+
+    await user.type(screen.getByTestId('catalog-search'), 'maverick')
+    await user.click(screen.getByTestId('use-as-car1-ford-maverick-table'))
+
+    expect(screen.getByTestId('comparison-canvas')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Comparação visual' }),
+    ).toBeInTheDocument()
+    const canvas = screen.getByTestId('comparison-canvas')
+    expect(
+      within(canvas).getByText(/Carro 1 · Ford Maverick/),
+    ).toBeInTheDocument()
+    expect(window.location.search).toContain('c1=ford-maverick')
+
+    await user.click(screen.getByTestId('tab-explore'))
+    await user.clear(screen.getByTestId('catalog-search'))
+    await user.type(screen.getByTestId('catalog-search'), 'rampage')
+    await user.click(screen.getByTestId('use-as-car2-ram-rampage-table'))
+
+    expect(
+      within(screen.getByTestId('comparison-canvas')).getByText(
+        /Carro 2 · RAM Rampage/,
+      ),
+    ).toBeInTheDocument()
+    expect(window.location.search).toContain('c2=ram-rampage')
+  })
 })
