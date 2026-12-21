@@ -1,11 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { comparisonPresets } from '../data/presets'
+import { comparisonPresets, DEFAULT_LINEUP_CAR_IDS } from '../data/presets'
 import {
+  appModeToTab,
+  appTabToMode,
+  buildLineupShareableUrl,
   buildShareableUrl,
+  getDefaultAppState,
   getDefaultComparisonState,
+  getDefaultLineupState,
+  lineupLayoutFromParam,
+  lineupLayoutToParam,
+  parseAppState,
   parseComparisonState,
+  parseLineupCarIds,
+  parseLineupState,
   pickRandomCarPair,
+  serializeAppState,
   serializeComparisonState,
+  serializeLineupState,
+  syncAppUrl,
   syncComparisonUrl,
 } from './urlState'
 
@@ -178,5 +191,232 @@ describe('pickRandomCarPair', () => {
         expect.arrayContaining([first, second]),
       )
     }
+  })
+})
+
+describe('parseLineupCarIds / parseLineupState', () => {
+  it('parses 2–4 unique valid catalog ids', () => {
+    expect(
+      parseLineupCarIds(
+        'byd-dolphin-mini,renault-kwid,gwm-haval-h6,jetour-t2',
+      ),
+    ).toEqual([
+      'byd-dolphin-mini',
+      'renault-kwid',
+      'gwm-haval-h6',
+      'jetour-t2',
+    ])
+    expect(parseLineupCarIds('toyota-hilux,byd-shark')).toEqual([
+      'toyota-hilux',
+      'byd-shark',
+    ])
+  })
+
+  it('drops invalid and duplicate ids, caps at 4', () => {
+    expect(
+      parseLineupCarIds(
+        'byd-dolphin-mini,fantasma,byd-dolphin-mini,renault-kwid,gwm-haval-h6,jetour-t2,toyota-hilux',
+      ),
+    ).toEqual([
+      'byd-dolphin-mini',
+      'renault-kwid',
+      'gwm-haval-h6',
+      'jetour-t2',
+    ])
+  })
+
+  it('falls back when fewer than 2 valid ids remain', () => {
+    expect(parseLineupCarIds('')).toEqual([...DEFAULT_LINEUP_CAR_IDS])
+    expect(parseLineupCarIds('nao-existe')).toEqual([...DEFAULT_LINEUP_CAR_IDS])
+    expect(parseLineupCarIds('byd-dolphin-mini')).toEqual([
+      ...DEFAULT_LINEUP_CAR_IDS,
+    ])
+    expect(parseLineupCarIds('a,a,fantasma')).toEqual([
+      ...DEFAULT_LINEUP_CAR_IDS,
+    ])
+  })
+
+  it('parses lview and llayout with safe defaults', () => {
+    expect(
+      parseLineupState(
+        '?cars=toyota-hilux,byd-shark,jeep-compass&lview=front&llayout=stacked',
+      ),
+    ).toEqual({
+      carIds: ['toyota-hilux', 'byd-shark', 'jeep-compass'],
+      view: 'front',
+      layout: 'stacked',
+    })
+    expect(parseLineupState('?cars=toyota-hilux,byd-shark&lview=diag&llayout=grid')).toEqual({
+      carIds: ['toyota-hilux', 'byd-shark'],
+      view: 'side',
+      layout: 'row',
+    })
+  })
+})
+
+describe('serializeLineupState / buildLineupShareableUrl', () => {
+  it('writes cars, lview, and llayout without a leading ?', () => {
+    const query = serializeLineupState({
+      carIds: ['byd-dolphin-mini', 'renault-kwid', 'gwm-haval-h6'],
+      view: 'rear',
+      layout: 'stacked',
+    })
+    expect(query.startsWith('?')).toBe(false)
+    const params = new URLSearchParams(query)
+    expect(params.get('cars')).toBe(
+      'byd-dolphin-mini,renault-kwid,gwm-haval-h6',
+    )
+    expect(params.get('lview')).toBe('rear')
+    expect(params.get('llayout')).toBe('stacked')
+  })
+
+  it('round-trips with parseLineupState', () => {
+    const original = {
+      carIds: ['fiat-strada-cd', 'fiat-toro', 'ford-maverick'],
+      view: 'front' as const,
+      layout: 'row' as const,
+    }
+    expect(parseLineupState(serializeLineupState(original))).toEqual(original)
+  })
+
+  it('builds an absolute lineup URL with tab=linha', () => {
+    const url = buildLineupShareableUrl(
+      {
+        carIds: ['byd-dolphin-mini', 'renault-kwid'],
+        view: 'side',
+        layout: 'row',
+      },
+      'https://example.com',
+      '/app/',
+    )
+    expect(url).toBe(
+      'https://example.com/app/?tab=linha&cars=byd-dolphin-mini%2Crenault-kwid&lview=side&llayout=row',
+    )
+  })
+})
+
+describe('parseAppState / serializeAppState', () => {
+  it('defaults tab to comparar and omits tab when serializing comparar', () => {
+    const parsed = parseAppState(
+      '?c1=toyota-hilux&c2=byd-shark&view=front&mode=side-by-side',
+    )
+    expect(parsed.tab).toBe('comparar')
+    expect(parsed.comparison).toEqual({
+      car1Id: 'toyota-hilux',
+      car2Id: 'byd-shark',
+      view: 'front',
+      mode: 'side-by-side',
+    })
+    expect(parsed.lineup).toEqual(getDefaultLineupState())
+
+    const query = serializeAppState(parsed)
+    expect(query).not.toContain('tab=')
+    expect(query).toContain('c1=toyota-hilux')
+    expect(query).toContain('c2=byd-shark')
+  })
+
+  it('parses and serializes tab=linha with cars/lview/llayout', () => {
+    const parsed = parseAppState(
+      '?tab=linha&cars=byd-dolphin-mini,renault-kwid,gwm-haval-h6&lview=rear&llayout=stacked',
+    )
+    expect(parsed.tab).toBe('linha')
+    expect(parsed.lineup).toEqual({
+      carIds: ['byd-dolphin-mini', 'renault-kwid', 'gwm-haval-h6'],
+      view: 'rear',
+      layout: 'stacked',
+    })
+
+    const query = serializeAppState(parsed)
+    const params = new URLSearchParams(query)
+    expect(params.get('tab')).toBe('linha')
+    expect(params.get('cars')).toBe(
+      'byd-dolphin-mini,renault-kwid,gwm-haval-h6',
+    )
+    expect(params.get('lview')).toBe('rear')
+    expect(params.get('llayout')).toBe('stacked')
+    expect(params.get('c1')).toBeNull()
+  })
+
+  it('parses tab=catalogo and keeps comparison params when serializing', () => {
+    const parsed = parseAppState(
+      '?tab=catalogo&c1=jeep-compass&c2=jetour-t2&view=side&mode=overlay',
+    )
+    expect(parsed.tab).toBe('catalogo')
+    expect(parsed.comparison.car1Id).toBe('jeep-compass')
+
+    const query = serializeAppState(parsed)
+    expect(query).toContain('tab=catalogo')
+    expect(query).toContain('c1=jeep-compass')
+    expect(query).toContain('c2=jetour-t2')
+  })
+
+  it('falls back invalid tab to comparar', () => {
+    expect(parseAppState('?tab=foobar').tab).toBe('comparar')
+    expect(getDefaultAppState().tab).toBe('comparar')
+  })
+
+  it('preserves legacy 2-car URLs with no tab or lineup params', () => {
+    const legacy =
+      '?c1=byd-dolphin-mini&c2=renault-kwid&view=side&mode=overlay'
+    expect(parseComparisonState(legacy)).toEqual(parseAppState(legacy).comparison)
+    expect(serializeAppState(parseAppState(legacy))).toBe(
+      serializeComparisonState(parseComparisonState(legacy)),
+    )
+  })
+})
+
+describe('syncAppUrl', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+  })
+
+  it('writes lineup query when tab is linha', () => {
+    syncAppUrl({
+      tab: 'linha',
+      comparison: getDefaultComparisonState(),
+      lineup: {
+        carIds: ['toyota-hilux', 'byd-shark'],
+        view: 'front',
+        layout: 'row',
+      },
+    })
+    expect(window.location.search).toBe(
+      '?tab=linha&cars=toyota-hilux%2Cbyd-shark&lview=front&llayout=row',
+    )
+  })
+
+  it('keeps 2-car URLs free of tab when on comparar', () => {
+    syncAppUrl({
+      tab: 'comparar',
+      comparison: {
+        car1Id: 'byd-dolphin-mini',
+        car2Id: 'renault-kwid',
+        view: 'side',
+        mode: 'overlay',
+      },
+      lineup: getDefaultLineupState(),
+    })
+    expect(window.location.search).toBe(
+      '?c1=byd-dolphin-mini&c2=renault-kwid&view=side&mode=overlay',
+    )
+    expect(window.location.search).not.toContain('tab=')
+  })
+})
+
+describe('layout / tab helpers', () => {
+  it('maps lineup layout params both ways', () => {
+    expect(lineupLayoutFromParam('row')).toBe('side-by-side')
+    expect(lineupLayoutFromParam('stacked')).toBe('stacked-rear')
+    expect(lineupLayoutToParam('side-by-side')).toBe('row')
+    expect(lineupLayoutToParam('stacked-rear')).toBe('stacked')
+  })
+
+  it('maps app tabs to shell modes', () => {
+    expect(appTabToMode('comparar')).toBe('compare')
+    expect(appTabToMode('linha')).toBe('lineup')
+    expect(appTabToMode('catalogo')).toBe('explore')
+    expect(appModeToTab('compare')).toBe('comparar')
+    expect(appModeToTab('lineup')).toBe('linha')
+    expect(appModeToTab('explore')).toBe('catalogo')
   })
 })

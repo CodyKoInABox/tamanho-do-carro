@@ -1,9 +1,22 @@
 import { cars, getCarById } from '../data/cars'
-import { comparisonPresets } from '../data/presets'
+import { comparisonPresets, DEFAULT_LINEUP_CAR_IDS } from '../data/presets'
+import {
+  LINEUP_MAX_CARS,
+  LINEUP_MIN_CARS,
+} from './lineupScale'
 import type { CarView } from './carGraphic'
 
 /** Matches `ComparisonMode` in ComparisonCanvas (kept here to avoid lib→UI imports). */
 export type ComparisonMode = 'overlay' | 'side-by-side'
+
+/** Active top-level app tab, mirrored in `?tab=`. */
+export type AppTab = 'comparar' | 'linha' | 'catalogo'
+
+/**
+ * Lineup layout as stored in the URL (`llayout`).
+ * Maps to MultiCarLineup's `side-by-side` / `stacked-rear`.
+ */
+export type LineupLayoutParam = 'row' | 'stacked'
 
 export type { CarView }
 
@@ -14,8 +27,22 @@ export interface ComparisonUrlState {
   mode: ComparisonMode
 }
 
+export interface LineupUrlState {
+  carIds: string[]
+  view: CarView
+  layout: LineupLayoutParam
+}
+
+export interface AppUrlState {
+  tab: AppTab
+  comparison: ComparisonUrlState
+  lineup: LineupUrlState
+}
+
 const VIEWS: readonly CarView[] = ['side', 'front', 'rear']
 const MODES: readonly ComparisonMode[] = ['overlay', 'side-by-side']
+const TABS: readonly AppTab[] = ['comparar', 'linha', 'catalogo']
+const LINEUP_LAYOUTS: readonly LineupLayoutParam[] = ['row', 'stacked']
 
 function defaultPresetIds(): [string, string] {
   const preset = comparisonPresets[0]
@@ -33,7 +60,25 @@ export function getDefaultComparisonState(): ComparisonUrlState {
   }
 }
 
-function isCarId(id: string | null): id is string {
+/** Default 2–4 car lineup (shared scale stage). */
+export function getDefaultLineupState(): LineupUrlState {
+  return {
+    carIds: [...DEFAULT_LINEUP_CAR_IDS],
+    view: 'side',
+    layout: 'row',
+  }
+}
+
+/** Full app URL defaults: Comparar tab + default comparison + default lineup. */
+export function getDefaultAppState(): AppUrlState {
+  return {
+    tab: 'comparar',
+    comparison: getDefaultComparisonState(),
+    lineup: getDefaultLineupState(),
+  }
+}
+
+function isCarId(id: string | null | undefined): id is string {
   return Boolean(id && getCarById(id))
 }
 
@@ -49,6 +94,49 @@ function parseMode(value: string | null): ComparisonMode {
     return value as ComparisonMode
   }
   return 'overlay'
+}
+
+function parseTab(value: string | null): AppTab {
+  if (value && (TABS as readonly string[]).includes(value)) {
+    return value as AppTab
+  }
+  return 'comparar'
+}
+
+function parseLineupLayout(value: string | null): LineupLayoutParam {
+  if (value && (LINEUP_LAYOUTS as readonly string[]).includes(value)) {
+    return value as LineupLayoutParam
+  }
+  return 'row'
+}
+
+/**
+ * Parse a comma-separated `cars=` list into 2–4 unique valid catalog IDs.
+ * Invalid / duplicate / out-of-range lists fall back to the default lineup.
+ */
+export function parseLineupCarIds(
+  raw: string | null,
+  fallback: readonly string[] = DEFAULT_LINEUP_CAR_IDS,
+): string[] {
+  if (!raw || !raw.trim()) {
+    return [...fallback]
+  }
+
+  const seen = new Set<string>()
+  const ids: string[] = []
+  for (const part of raw.split(',')) {
+    const id = part.trim()
+    if (!isCarId(id) || seen.has(id)) continue
+    seen.add(id)
+    ids.push(id)
+    if (ids.length >= LINEUP_MAX_CARS) break
+  }
+
+  if (ids.length < LINEUP_MIN_CARS) {
+    return [...fallback]
+  }
+
+  return ids
 }
 
 /**
@@ -79,6 +167,38 @@ export function parseComparisonState(
   }
 }
 
+/** Parse multi-car lineup state from `cars`, `lview`, and `llayout`. */
+export function parseLineupState(
+  search: string | URLSearchParams = '',
+): LineupUrlState {
+  const defaults = getDefaultLineupState()
+  const params =
+    typeof search === 'string' ? new URLSearchParams(search) : search
+
+  return {
+    carIds: parseLineupCarIds(params.get('cars'), defaults.carIds),
+    view: parseView(params.get('lview')),
+    layout: parseLineupLayout(params.get('llayout')),
+  }
+}
+
+/**
+ * Parse the full app URL state (tab + comparison + lineup).
+ * Existing `?c1=&c2=&view=&mode=` URLs keep working with tab=`comparar`.
+ */
+export function parseAppState(
+  search: string | URLSearchParams = '',
+): AppUrlState {
+  const params =
+    typeof search === 'string' ? new URLSearchParams(search) : search
+
+  return {
+    tab: parseTab(params.get('tab')),
+    comparison: parseComparisonState(params),
+    lineup: parseLineupState(params),
+  }
+}
+
 /** Serialize comparison state to a query string (no leading `?`). */
 export function serializeComparisonState(state: ComparisonUrlState): string {
   const params = new URLSearchParams()
@@ -86,6 +206,43 @@ export function serializeComparisonState(state: ComparisonUrlState): string {
   params.set('c2', state.car2Id)
   params.set('view', state.view)
   params.set('mode', state.mode)
+  return params.toString()
+}
+
+/** Serialize lineup state (`cars`, `lview`, `llayout`) without a leading `?`. */
+export function serializeLineupState(state: LineupUrlState): string {
+  const params = new URLSearchParams()
+  params.set('cars', state.carIds.join(','))
+  params.set('lview', state.view)
+  params.set('llayout', state.layout)
+  return params.toString()
+}
+
+/**
+ * Serialize app state for the URL.
+ * - `comparar` (default): only comparison params — keeps 2-car URLs clean.
+ * - `linha`: `tab=linha` + lineup params.
+ * - `catalogo`: `tab=catalogo` + comparison params (browse without losing the pair).
+ */
+export function serializeAppState(state: AppUrlState): string {
+  const params = new URLSearchParams()
+
+  if (state.tab === 'linha') {
+    params.set('tab', 'linha')
+    params.set('cars', state.lineup.carIds.join(','))
+    params.set('lview', state.lineup.view)
+    params.set('llayout', state.lineup.layout)
+    return params.toString()
+  }
+
+  if (state.tab === 'catalogo') {
+    params.set('tab', 'catalogo')
+  }
+
+  params.set('c1', state.comparison.car1Id)
+  params.set('c2', state.comparison.car2Id)
+  params.set('view', state.comparison.view)
+  params.set('mode', state.comparison.mode)
   return params.toString()
 }
 
@@ -100,20 +257,69 @@ export function buildShareableUrl(
   return query ? `${base}?${query}` : base
 }
 
-/**
- * Sync `window.location.search` via `history.replaceState` without a navigation.
- * No-ops when `window` is unavailable (SSR / tests without jsdom location).
- */
-export function syncComparisonUrl(state: ComparisonUrlState): void {
+/** Build a shareable absolute URL for a multi-car lineup (always includes `tab=linha`). */
+export function buildLineupShareableUrl(
+  state: LineupUrlState,
+  origin = typeof window !== 'undefined' ? window.location.origin : '',
+  pathname = typeof window !== 'undefined' ? window.location.pathname : '/',
+): string {
+  const query = serializeAppState({
+    tab: 'linha',
+    comparison: getDefaultComparisonState(),
+    lineup: state,
+  })
+  const base = origin ? `${origin}${pathname}` : pathname
+  return query ? `${base}?${query}` : base
+}
+
+function replaceHistorySearch(query: string): void {
   if (typeof window === 'undefined') return
 
-  const query = serializeComparisonState(state)
   const next = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`
 
   if (next === current) return
 
   window.history.replaceState(window.history.state, '', next)
+}
+
+/**
+ * Sync `window.location.search` via `history.replaceState` without a navigation.
+ * No-ops when `window` is unavailable (SSR / tests without jsdom location).
+ */
+export function syncComparisonUrl(state: ComparisonUrlState): void {
+  replaceHistorySearch(serializeComparisonState(state))
+}
+
+/** Sync the full app URL (tab + comparison or lineup) via `replaceState`. */
+export function syncAppUrl(state: AppUrlState): void {
+  replaceHistorySearch(serializeAppState(state))
+}
+
+/** Map URL layout param ↔ MultiCarLineup layout ids. */
+export function lineupLayoutFromParam(
+  layout: LineupLayoutParam,
+): 'side-by-side' | 'stacked-rear' {
+  return layout === 'stacked' ? 'stacked-rear' : 'side-by-side'
+}
+
+export function lineupLayoutToParam(
+  layout: 'side-by-side' | 'stacked-rear',
+): LineupLayoutParam {
+  return layout === 'stacked-rear' ? 'stacked' : 'row'
+}
+
+/** Map App tab ↔ internal AppMode-style ids used by the shell. */
+export function appTabToMode(tab: AppTab): 'compare' | 'lineup' | 'explore' {
+  if (tab === 'linha') return 'lineup'
+  if (tab === 'catalogo') return 'explore'
+  return 'compare'
+}
+
+export function appModeToTab(mode: 'compare' | 'lineup' | 'explore'): AppTab {
+  if (mode === 'lineup') return 'linha'
+  if (mode === 'explore') return 'catalogo'
+  return 'comparar'
 }
 
 /** Pick two distinct random cars from the catalog. */

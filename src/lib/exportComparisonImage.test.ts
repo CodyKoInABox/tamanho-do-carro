@@ -2,12 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getCarById } from '../data/cars'
 import {
   buildComparisonExportSvg,
+  buildLineupExportSvg,
   comparisonExportBasename,
   downloadComparisonImage,
+  downloadLineupImage,
+  lineupExportBasename,
 } from './exportComparisonImage'
 
 const dolphinMini = getCarById('byd-dolphin-mini')!
 const kwid = getCarById('renault-kwid')!
+const haval = getCarById('gwm-haval-h6')!
+const jetour = getCarById('jetour-t2')!
 
 describe('exportComparisonImage', () => {
   afterEach(() => {
@@ -91,5 +96,68 @@ describe('exportComparisonImage', () => {
     expect(format).toBe('svg')
     expect(click).toHaveBeenCalled()
     expect(createObjectURL).toHaveBeenCalled()
+  })
+})
+
+describe('lineup export', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('builds a multi-id filename basename', () => {
+    expect(
+      lineupExportBasename(
+        [dolphinMini.id, kwid.id, haval.id],
+        'side',
+      ),
+    ).toBe('byd-dolphin-mini-vs-renault-kwid-vs-gwm-haval-h6-side')
+  })
+
+  it('serializes all cars, layout label and watermark into SVG', () => {
+    const svg = buildLineupExportSvg({
+      cars: [dolphinMini, kwid, haval, jetour],
+      view: 'side',
+      layout: 'side-by-side',
+    })
+
+    expect(svg).toContain('BYD Dolphin Mini')
+    expect(svg).toContain('Renault Kwid')
+    expect(svg).toContain('GWM Haval H6')
+    expect(svg).toContain('Jetour T2')
+    expect(svg).toContain('Lado a lado')
+    expect(svg).toContain('tamanhodocarro')
+  })
+
+  it('supports stacked-rear layout labeling', () => {
+    const svg = buildLineupExportSvg({
+      cars: [dolphinMini, kwid],
+      view: 'front',
+      layout: 'stacked-rear',
+    })
+    expect(svg).toContain('Empilhado')
+    expect(svg).toContain('Vista Frontal')
+  })
+
+  it('falls back to SVG download for lineup when PNG is unavailable', async () => {
+    const createObjectURL = vi.fn((blob: Blob) => {
+      expect(blob.type).toContain('image/svg+xml')
+      return 'blob:lineup'
+    })
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL,
+      revokeObjectURL: vi.fn(),
+    })
+    const click = vi.fn()
+    HTMLAnchorElement.prototype.click = click
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => null)
+
+    const format = await downloadLineupImage({
+      cars: [dolphinMini, kwid, haval],
+      view: 'rear',
+    })
+
+    expect(format).toBe('svg')
+    expect(click).toHaveBeenCalled()
   })
 })

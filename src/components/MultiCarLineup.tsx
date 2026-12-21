@@ -1,6 +1,9 @@
 import {
+  ArrowLeftRight,
   ChevronLeft,
   ChevronRight,
+  Download,
+  Link2,
   Plus,
   Ruler,
   Trash2,
@@ -15,6 +18,7 @@ import {
   getCarGraphicSizePx,
   type CarView,
 } from '../lib/carGraphic'
+import { downloadLineupImage } from '../lib/exportComparisonImage'
 import { formatLinearMm, formatOptionalNumber, type LinearUnit } from '../lib/format'
 import {
   LINEUP_MAX_CARS,
@@ -148,22 +152,73 @@ function extremesOf(values: readonly (number | undefined)[]): {
 
 export interface MultiCarLineupProps {
   className?: string
+  /** Controlled car IDs (2–4). Falls back to the default lineup when omitted. */
+  carIds?: string[]
+  onCarIdsChange?: (carIds: string[]) => void
+  view?: CarView
+  onViewChange?: (view: CarView) => void
+  layout?: LineupLayout
+  onLayoutChange?: (layout: LineupLayout) => void
+  /** Copy a shareable lineup URL (parent builds the URL). */
+  onCopyLink?: () => void | Promise<void>
+  /** Open the first two lineup cars in the 2-car comparator. */
+  onCompareFirstTwo?: (car1Id: string, car2Id: string) => void
 }
 
 /**
  * Multi-car Brazilian lineup (2–4 cars) on one shared true-to-scale stage,
  * with presets, reorder controls, and a compact specs table.
  */
-export function MultiCarLineup({ className }: MultiCarLineupProps) {
-  const [carIds, setCarIds] = useState<string[]>(() => [
+export function MultiCarLineup({
+  className,
+  carIds: carIdsProp,
+  onCarIdsChange,
+  view: viewProp,
+  onViewChange,
+  layout: layoutProp,
+  onLayoutChange,
+  onCopyLink,
+  onCompareFirstTwo,
+}: MultiCarLineupProps) {
+  const [uncontrolledCarIds, setUncontrolledCarIds] = useState<string[]>(() => [
     ...DEFAULT_LINEUP_CAR_IDS,
   ])
-  const [view, setView] = useState<CarView>('side')
-  const [layout, setLayout] = useState<LineupLayout>('side-by-side')
+  const [uncontrolledView, setUncontrolledView] = useState<CarView>('side')
+  const [uncontrolledLayout, setUncontrolledLayout] =
+    useState<LineupLayout>('side-by-side')
   const [unit, setUnit] = useState<LinearUnit>('cm')
   const [pickerMode, setPickerMode] = useState<
     null | { type: 'add' } | { type: 'replace'; index: number }
   >(null)
+  const [copied, setCopied] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
+
+  const carIds = carIdsProp ?? uncontrolledCarIds
+  const view = viewProp ?? uncontrolledView
+  const layout = layoutProp ?? uncontrolledLayout
+
+  function setCarIds(next: string[] | ((current: string[]) => string[])) {
+    const resolved = typeof next === 'function' ? next(carIds) : next
+    if (onCarIdsChange) onCarIdsChange(resolved)
+    else setUncontrolledCarIds(resolved)
+  }
+
+  function setView(next: CarView) {
+    if (onViewChange) onViewChange(next)
+    else setUncontrolledView(next)
+  }
+
+  function setLayout(next: LineupLayout) {
+    if (onLayoutChange) onLayoutChange(next)
+    else setUncontrolledLayout(next)
+  }
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1800)
+    return () => window.clearTimeout(timer)
+  }, [copied])
 
   const cars = useMemo(() => resolveLineupCars(carIds), [carIds])
   const activePresetId = useMemo(() => {
@@ -265,6 +320,32 @@ export function MultiCarLineup({ className }: MultiCarLineupProps) {
   const canAdd = carIds.length < LINEUP_MAX_CARS
   const canRemove = carIds.length > LINEUP_MIN_CARS
 
+  async function handleCopyLink() {
+    if (!onCopyLink) return
+    await onCopyLink()
+    setCopied(true)
+  }
+
+  async function handleDownload() {
+    if (exporting || cars.length < LINEUP_MIN_CARS) return
+    setExporting(true)
+    try {
+      const format = await downloadLineupImage({
+        cars,
+        view,
+        layout,
+      })
+      setExportFormat(format)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  function handleCompareFirstTwo() {
+    if (!onCompareFirstTwo || carIds.length < 2) return
+    onCompareFirstTwo(carIds[0]!, carIds[1]!)
+  }
+
   const rootClass = ['flex flex-col gap-6', className].filter(Boolean).join(' ')
 
   return (
@@ -273,17 +354,64 @@ export function MultiCarLineup({ className }: MultiCarLineupProps) {
       aria-labelledby="lineup-titulo"
       data-testid="multi-car-lineup"
     >
-      <div>
-        <h1
-          id="lineup-titulo"
-          className="font-display text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl"
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1
+            id="lineup-titulo"
+            className="font-display text-3xl font-bold tracking-tight text-[var(--color-ink)] sm:text-4xl"
+          >
+            Linha comparativa
+          </h1>
+          <p className="mt-3 max-w-2xl text-base text-[var(--color-muted)] sm:text-lg">
+            Compare até {LINEUP_MAX_CARS} carros brasileiros na mesma escala 1:1
+            — comprimento, largura e altura em milímetros oficiais.
+          </p>
+        </div>
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="lineup-share-actions"
         >
-          Linha comparativa
-        </h1>
-        <p className="mt-3 max-w-2xl text-base text-[var(--color-muted)] sm:text-lg">
-          Compare até {LINEUP_MAX_CARS} carros brasileiros na mesma escala 1:1
-          — comprimento, largura e altura em milímetros oficiais.
-        </p>
+          {onCompareFirstTwo ? (
+            <button
+              type="button"
+              onClick={handleCompareFirstTwo}
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+              aria-label="Comparar os dois primeiros carros da linha 2 a 2"
+              data-testid="lineup-compare-first-two"
+            >
+              <ArrowLeftRight className="size-4" aria-hidden="true" />
+              Comparar esses 2
+            </button>
+          ) : null}
+          {onCopyLink ? (
+            <button
+              type="button"
+              onClick={() => {
+                void handleCopyLink()
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+              aria-label="Copiar link da linha"
+              data-testid="lineup-copy-link"
+            >
+              <Link2 className="size-4" aria-hidden="true" />
+              {copied ? 'Link copiado!' : 'Copiar link'}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => {
+              void handleDownload()
+            }}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
+            aria-label="Baixar imagem da linha"
+            data-testid="lineup-download-png"
+            data-export-format={exportFormat ?? undefined}
+          >
+            <Download className="size-4" aria-hidden="true" />
+            {exporting ? 'Gerando…' : 'Baixar PNG'}
+          </button>
+        </div>
       </div>
 
       <div>
