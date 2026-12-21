@@ -1,4 +1,4 @@
-import type { ComparisonPreset } from '../types/car'
+import type { ComparisonPreset, LineupPreset } from '../types/car'
 
 /**
  * Popular Brazilian comparison presets (side-by-side pairs shoppers often ask for).
@@ -73,5 +73,57 @@ export const comparisonPresets: ComparisonPreset[] = [
     description:
       'Picapes médias “lifestyle”: a Maverick híbrida contra a Rampage da RAM.',
     carIds: ['ford-maverick', 'ram-rampage'],
+  },
+]
+
+/** Default 4-car Brazilian lineup shown when opening “Linha (até 4)”. */
+export const DEFAULT_LINEUP_CAR_IDS = [
+  'byd-dolphin-mini',
+  'byd-yuan-pro',
+  'gwm-haval-h6',
+  'jetour-t2',
+] as const
+
+/**
+ * Quick Brazilian multi-car lineup presets (2–4 cars, shared 1:1 scale).
+ */
+export const lineupPresets: LineupPreset[] = [
+  {
+    id: 'linha-byd',
+    title: 'Linha BYD',
+    description:
+      'Do compacto elétrico ao SUV: Dolphin Mini, Yuan Pro, Yuan Plus e Song Plus.',
+    carIds: [
+      'byd-dolphin-mini',
+      'byd-yuan-pro',
+      'byd-yuan-plus',
+      'byd-song-plus',
+    ],
+  },
+  {
+    id: 'suvs-medios',
+    title: 'SUVs médios',
+    description:
+      'Haval H6, Jetour T2, Corolla Cross e Compass — o miolo do segmento no Brasil.',
+    carIds: [
+      'gwm-haval-h6',
+      'jetour-t2',
+      'toyota-corolla-cross',
+      'jeep-compass',
+    ],
+  },
+  {
+    id: 'picapes-medias',
+    title: 'Picapes médias',
+    description:
+      'Toro, Hilux, Maverick e Shark — lifestyle e trabalho em escala real.',
+    carIds: ['fiat-toro', 'toyota-hilux', 'ford-maverick', 'byd-shark'],
+  },
+  {
+    id: 'compactos-urbanos',
+    title: 'Compactos urbanos',
+    description:
+      'Dolphin Mini, Kwid, Pulse e Tera — o dia a dia nas cidades brasileiras.',
+    carIds: ['byd-dolphin-mini', 'renault-kwid', 'fiat-pulse', 'vw-tera'],
   },
 ]

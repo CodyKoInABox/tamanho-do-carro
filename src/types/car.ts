@@ -96,3 +96,12 @@ export interface ComparisonPreset {
   /** Exactly two catalog car IDs. */
   carIds: [string, string]
 }
+
+/** Curated multi-car lineup preset (2–4 cars on a shared true-to-scale stage). */
+export interface LineupPreset {
+  id: string
+  title: string
+  description: string
+  /** Two to four catalog car IDs, left → right order. */
+  carIds: [string, string, ...string[]]
+}
