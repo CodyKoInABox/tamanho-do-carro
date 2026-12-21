@@ -8,7 +8,7 @@ Aplicação web inspirada no [carsized.com](https://www.carsized.com), focada no
 
 ## Catálogo
 
-O catálogo curado em `src/data/cars.ts` cobre **78 modelos** do mercado brasileiro (dimensões oficiais em mm), com destaque para chineses/EVs e SUVs/picapes populares — inclusive entradas ausentes ou raras no CarSized.
+O catálogo curado em `src/data/cars.ts` cobre **100+ modelos** do mercado brasileiro (dimensões oficiais em mm), com destaque para chineses/EVs, SUVs/picapes populares e benchmarks de trade-in (Gol, Fox, Uno, EcoSport…) — inclusive entradas ausentes ou raras no CarSized.
 
 ## Stack
 
