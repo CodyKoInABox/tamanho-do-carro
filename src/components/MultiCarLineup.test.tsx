@@ -11,6 +11,9 @@ import { MultiCarLineup } from './MultiCarLineup'
 const downloadLineupImage = vi.hoisted(() =>
   vi.fn().mockResolvedValue('png' as const),
 )
+const downloadLineupScalePng = vi.hoisted(() =>
+  vi.fn().mockResolvedValue('linha-tamanho-do-carro.png'),
+)
 
 vi.mock('../lib/exportComparisonImage', async () => {
   const actual = await vi.importActual<
@@ -19,6 +22,16 @@ vi.mock('../lib/exportComparisonImage', async () => {
   return {
     ...actual,
     downloadLineupImage,
+  }
+})
+
+vi.mock('../lib/lineupExport', async () => {
+  const actual = await vi.importActual<typeof import('../lib/lineupExport')>(
+    '../lib/lineupExport',
+  )
+  return {
+    ...actual,
+    downloadLineupScalePng,
   }
 })
 
@@ -193,11 +206,13 @@ describe('MultiCarLineup', () => {
     expect(within(firstAfter).getByText(/BYD Yuan Pro/)).toBeInTheDocument()
   })
 
-  it('exposes Copiar link and Baixar PNG controls', async () => {
+  it('exposes Copiar link, Baixar PNG and Baixar PNG da linha controls', async () => {
     const user = userEvent.setup()
     const onCopyLink = vi.fn().mockResolvedValue(undefined)
     downloadLineupImage.mockClear()
     downloadLineupImage.mockResolvedValue('png')
+    downloadLineupScalePng.mockClear()
+    downloadLineupScalePng.mockResolvedValue('linha-tamanho-do-carro.png')
 
     render(
       <MultiCarLineup
@@ -225,6 +240,46 @@ describe('MultiCarLineup', () => {
           expect.objectContaining({ id: haval.id }),
         ]),
       }),
+    )
+
+    const scaleDownload = screen.getByTestId('lineup-download-scale-png')
+    expect(scaleDownload).toHaveTextContent('Baixar PNG da linha')
+    await user.click(scaleDownload)
+    expect(downloadLineupScalePng).toHaveBeenCalledTimes(1)
+    expect(downloadLineupScalePng).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cars: expect.arrayContaining([
+          expect.objectContaining({ id: dolphinMini.id }),
+          expect.objectContaining({ id: yuanPro.id }),
+          expect.objectContaining({ id: haval.id }),
+        ]),
+      }),
+    )
+  })
+
+  it('reorders the lineup via Ordenar por tamanho pills', async () => {
+    const user = userEvent.setup()
+    const onCarIdsChange = vi.fn()
+    // Shortest → longest among these three: dolphinMini, yuanPro, haval
+    render(
+      <MultiCarLineup
+        carIds={[haval.id, dolphinMini.id, yuanPro.id]}
+        onCarIdsChange={onCarIdsChange}
+      />,
+    )
+
+    expect(screen.getByTestId('lineup-sort-bar')).toBeInTheDocument()
+    await user.click(screen.getByTestId('lineup-sort-lengthMm'))
+    expect(onCarIdsChange).toHaveBeenCalled()
+    const sortedDesc = onCarIdsChange.mock.calls.at(-1)?.[0] as string[]
+    expect(sortedDesc[0]).toBe(haval.id)
+
+    await user.click(screen.getByTestId('lineup-sort-direction'))
+    const sortedAsc = onCarIdsChange.mock.calls.at(-1)?.[0] as string[]
+    expect(sortedAsc[0]).toBe(dolphinMini.id)
+    expect(screen.getByTestId('lineup-sort-direction')).toHaveAttribute(
+      'data-direction',
+      'asc',
     )
   })
 
