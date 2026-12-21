@@ -6,6 +6,18 @@ afterEach(() => {
   cleanup()
 })
 
+// jsdom does not implement the HTMLDialogElement modal API yet.
+if (typeof HTMLDialogElement !== 'undefined') {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute('open')
+    this.dispatchEvent(new Event('close'))
+    this.returnValue = ''
+  }
+}
+
 class ResizeObserverStub {
   callback: ResizeObserverCallback
 
