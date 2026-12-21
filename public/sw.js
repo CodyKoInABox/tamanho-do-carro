@@ -1,5 +1,4 @@
 /* Lightweight offline shell for Tamanho do Carro (GitHub Pages subpath-safe). */
-/* eslint-disable no-restricted-globals */
 const CACHE_NAME = 'tamanho-do-carro-v1'
 
 const APP_SHELL = [

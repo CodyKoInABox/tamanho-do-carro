@@ -1,4 +1,4 @@
-import { CarFront, Moon, Sun } from 'lucide-react'
+import { CarFront, Keyboard, Moon, Sun } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CarSelectorBar } from './components/CarSelectorBar'
 import { CatalogExplorer } from './components/CatalogExplorer'
@@ -7,6 +7,7 @@ import {
   type ComparisonMode,
 } from './components/ComparisonCanvas'
 import { GarageFitChecker } from './components/GarageFitChecker'
+import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal'
 import { MinhaGaragem } from './components/MinhaGaragem'
 import {
   MultiCarLineup,
@@ -19,6 +20,7 @@ import { SpecsTable } from './components/SpecsTable'
 import { TrunkAndAgilityCard } from './components/TrunkAndAgilityCard'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import type { CarView } from './lib/carGraphic'
 import {
   hasCustomPhoto,
@@ -100,6 +102,8 @@ function App() {
   >(() => loadRecentComparisons())
   const [customPhotoRevision, setCustomPhotoRevision] = useState(0)
   const [calibrateCarId, setCalibrateCarId] = useState<string | null>(null)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [pickerSlot, setPickerSlot] = useState<1 | 2 | null>(null)
 
   const pair = useMemo(() => {
     const resolved = resolvePair(car1Id, car2Id)
@@ -269,6 +273,65 @@ function App() {
     setAppMode('compare')
   }
 
+  useKeyboardShortcuts({
+    helpOpen: shortcutsOpen,
+    otherModalOpen: pickerSlot !== null || calibrateCarId !== null,
+    handlers: {
+      onViewSide: () => {
+        if (appMode === 'lineup') setLineupView('side')
+        else {
+          setAppMode('compare')
+          setView('side')
+        }
+      },
+      onViewFront: () => {
+        if (appMode === 'lineup') setLineupView('front')
+        else {
+          setAppMode('compare')
+          setView('front')
+        }
+      },
+      onViewRear: () => {
+        if (appMode === 'lineup') setLineupView('rear')
+        else {
+          setAppMode('compare')
+          setView('rear')
+        }
+      },
+      onViewTop: () => {
+        if (appMode === 'lineup') setLineupView('top')
+        else {
+          setAppMode('compare')
+          setView('top')
+        }
+      },
+      onSwap: () => {
+        if (appMode !== 'compare') setAppMode('compare')
+        swapCars()
+      },
+      onToggleOverlay: () => {
+        if (appMode !== 'compare') setAppMode('compare')
+        setMode((current) =>
+          current === 'overlay' ? 'side-by-side' : 'overlay',
+        )
+      },
+      onRandom: () => {
+        if (appMode !== 'compare') setAppMode('compare')
+        pickRandom()
+      },
+      onOpenCarA: () => {
+        if (appMode !== 'compare') setAppMode('compare')
+        setPickerSlot(1)
+      },
+      onOpenCarB: () => {
+        if (appMode !== 'compare') setAppMode('compare')
+        setPickerSlot(2)
+      },
+      onToggleHelp: () => setShortcutsOpen((open) => !open),
+      onCloseHelp: () => setShortcutsOpen(false),
+    },
+  })
+
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-[var(--color-border)] bg-[color-mix(in_oklab,var(--color-surface)_82%,transparent)] backdrop-blur-md">
@@ -290,21 +353,45 @@ function App() {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              aria-label="Alternar tema claro/escuro"
-              aria-pressed={theme === 'dark'}
-              title={theme === 'dark' ? 'Tema escuro' : 'Tema claro'}
-              data-testid="theme-toggle"
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
-            >
-              {theme === 'dark' ? (
-                <Sun className="size-5" aria-hidden="true" strokeWidth={2.25} />
-              ) : (
-                <Moon className="size-5" aria-hidden="true" strokeWidth={2.25} />
-              )}
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                aria-label="Atalhos de teclado"
+                title="Atalhos de teclado (?)"
+                data-testid="keyboard-shortcuts-button"
+                className="hidden size-10 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)] sm:inline-flex"
+              >
+                <Keyboard
+                  className="size-5"
+                  aria-hidden="true"
+                  strokeWidth={2.25}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                aria-label="Alternar tema claro/escuro"
+                aria-pressed={theme === 'dark'}
+                title={theme === 'dark' ? 'Tema escuro' : 'Tema claro'}
+                data-testid="theme-toggle"
+                className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
+              >
+                {theme === 'dark' ? (
+                  <Sun
+                    className="size-5"
+                    aria-hidden="true"
+                    strokeWidth={2.25}
+                  />
+                ) : (
+                  <Moon
+                    className="size-5"
+                    aria-hidden="true"
+                    strokeWidth={2.25}
+                  />
+                )}
+              </button>
+            </div>
           </div>
 
           <nav
@@ -425,6 +512,8 @@ function App() {
                   onToggleSaved={handleToggleSaved}
                   onCalibratePhoto={setCalibrateCarId}
                   localPhotoCarIds={localPhotoCarIds}
+                  pickerSlot={pickerSlot}
+                  onPickerSlotChange={setPickerSlot}
                 />
                 <MinhaGaragem
                   savedCarIds={savedCarIds}
@@ -483,6 +572,11 @@ function App() {
           onApplied={() => bumpCustomPhotos()}
         />
       )}
+
+      <KeyboardShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+      />
     </div>
   )
 }
