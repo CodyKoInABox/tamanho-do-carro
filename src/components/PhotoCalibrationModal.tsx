@@ -383,7 +383,7 @@ export function PhotoCalibrationModal({
       ref={dialogRef}
       aria-labelledby={titleId}
       closedby="any"
-      className="photo-calibration-dialog m-0 max-h-[min(94vh,56rem)] w-[min(100vw-1rem,52rem)] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0 text-[var(--color-ink)] shadow-2xl open:flex open:flex-col"
+      className="photo-calibration-dialog m-auto max-h-[min(94vh,56rem)] w-[min(100vw-1rem,52rem)] max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-0 text-[var(--color-ink)] shadow-2xl open:flex open:flex-col"
       data-testid="photo-calibration-modal"
     >
       <header className="flex items-start justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3 sm:px-5">
