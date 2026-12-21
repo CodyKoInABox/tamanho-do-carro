@@ -1,5 +1,5 @@
 import { CarFront, Moon, Sun } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CarSelectorBar } from './components/CarSelectorBar'
 import { CatalogExplorer } from './components/CatalogExplorer'
 import {
@@ -79,15 +79,10 @@ function App() {
     syncComparisonUrl({ car1Id, car2Id, view, mode })
   }, [car1Id, car2Id, view, mode])
 
-  const skipInitialRecentRecord = useRef(true)
-  useEffect(() => {
-    if (skipInitialRecentRecord.current) {
-      skipInitialRecentRecord.current = false
-      return
-    }
-    if (!getCarById(car1Id) || !getCarById(car2Id) || car1Id === car2Id) return
-    setRecentComparisons(recordRecentComparison(car1Id, car2Id))
-  }, [car1Id, car2Id])
+  function rememberComparison(next1: string, next2: string) {
+    if (!getCarById(next1) || !getCarById(next2) || next1 === next2) return
+    setRecentComparisons(recordRecentComparison(next1, next2))
+  }
 
   function handleToggleTheme() {
     setThemeState(toggleTheme())
@@ -104,6 +99,7 @@ function App() {
   function handleRestoreComparison(recent: RecentComparison) {
     setCar1Id(recent.car1Id)
     setCar2Id(recent.car2Id)
+    rememberComparison(recent.car1Id, recent.car2Id)
     setAppMode('compare')
   }
 
@@ -111,31 +107,46 @@ function App() {
     setRecentComparisons(clearRecentComparisons())
   }
 
+  function changeCar1(nextId: string) {
+    setCar1Id(nextId)
+    rememberComparison(nextId, car2Id)
+  }
+
+  function changeCar2(nextId: string) {
+    setCar2Id(nextId)
+    rememberComparison(car1Id, nextId)
+  }
+
   function applyPreset(presetId: string) {
     const preset = comparisonPresets.find((p) => p.id === presetId)
     if (!preset) return
     setCar1Id(preset.carIds[0])
     setCar2Id(preset.carIds[1])
+    rememberComparison(preset.carIds[0], preset.carIds[1])
   }
 
   function swapCars() {
     setCar1Id(car2Id)
     setCar2Id(car1Id)
+    rememberComparison(car2Id, car1Id)
   }
 
   function pickRandom() {
     const [next1, next2] = pickRandomCarPair()
     setCar1Id(next1)
     setCar2Id(next2)
+    rememberComparison(next1, next2)
   }
 
   function useAsCar1(nextId: string) {
     setCar1Id(nextId)
+    rememberComparison(nextId, car2Id)
     setAppMode('compare')
   }
 
   function useAsCar2(nextId: string) {
     setCar2Id(nextId)
+    rememberComparison(car1Id, nextId)
     setAppMode('compare')
   }
 
@@ -275,8 +286,8 @@ function App() {
                 <CarSelectorBar
                   car1={pair[0]}
                   car2={pair[1]}
-                  onChangeCar1={setCar1Id}
-                  onChangeCar2={setCar2Id}
+                  onChangeCar1={changeCar1}
+                  onChangeCar2={changeCar2}
                   onSwap={swapCars}
                   onRandom={pickRandom}
                   onCopyLink={copyShareLink}
