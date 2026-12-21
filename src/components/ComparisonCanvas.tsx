@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   BringToFront,
+  Crosshair,
   Download,
   ParkingSquare,
   Palette,
@@ -55,10 +56,16 @@ import {
   scaleReferenceToExportHuman,
   type ScaleReferenceId,
 } from '../lib/scaleReferences'
+import {
+  isScaleRulerView,
+  pxPerCmFromScale,
+  type ScaleRulerMeasurement,
+} from '../lib/scaleRuler'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
 import { DrivingPositionCard } from './DrivingPositionCard'
 import { ScaleReferenceGraphic } from './ScaleReferenceGraphic'
+import { ScaleRulerOverlay } from './ScaleRulerOverlay'
 import { SocialShareModal } from './SocialShareModal'
 import { WheelbaseClearanceOverlay } from './WheelbaseClearanceOverlay'
 
@@ -605,6 +612,9 @@ export function ComparisonCanvas({
   )
   const [showWheelbaseClearance, setShowWheelbaseClearance] = useState(false)
   const [showParkingSpot, setShowParkingSpot] = useState(false)
+  const [rulerActive, setRulerActive] = useState(false)
+  const [rulerMeasurement, setRulerMeasurement] =
+    useState<ScaleRulerMeasurement | null>(null)
   const [visualMode, setVisualMode] = useState<VisualDisplayMode>('auto')
   const [paletteId, setPaletteId] = useState<OverlayPaletteId>(() =>
     resolveOverlayPaletteId(),
@@ -642,6 +652,16 @@ export function ComparisonCanvas({
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
+
+  // Reset the free-scale caliper when the orthographic view changes (render-time adjust).
+  const [rulerView, setRulerView] = useState(view)
+  if (view !== rulerView) {
+    setRulerView(view)
+    setRulerMeasurement(null)
+    if (!isScaleRulerView(view)) {
+      setRulerActive(false)
+    }
+  }
 
   const paddingPx = 48
   const horizontalAlignApplies =
@@ -712,6 +732,9 @@ export function ComparisonCanvas({
   const parkingWidthPx = DEFAULT_BR_PARKING_SPOT.lengthMm * scale
   const parkingHeightPx = DEFAULT_BR_PARKING_SPOT.widthMm * scale
   const meterPx = 1000 * scale
+  const rulerPxPerCm = pxPerCmFromScale(scale)
+  const rulerSupported = isScaleRulerView(view)
+  const rulerInteractive = rulerActive && rulerSupported
   const scaleReference = getScaleReference(scaleReferenceId)
   const showScaleReference = scaleReferenceId !== 'none'
   const referenceSize = scaleReferenceSizePx(scaleReference, view, scale)
@@ -899,6 +922,43 @@ export function ComparisonCanvas({
             <ParkingSquare className="size-4" aria-hidden="true" />
             Vaga padrão (2,50 × 5,00 m)
           </button>
+          <button
+            type="button"
+            className={
+              rulerInteractive
+                ? 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition disabled:opacity-50'
+                : 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-50'
+            }
+            aria-pressed={rulerInteractive}
+            aria-disabled={!rulerSupported}
+            disabled={!rulerSupported}
+            title={
+              rulerSupported
+                ? 'Medir distância livre em escala'
+                : 'Disponível nas vistas Lateral, Frontal e Superior'
+            }
+            onClick={() => {
+              setRulerActive((current) => {
+                if (current) setRulerMeasurement(null)
+                return !current
+              })
+            }}
+            data-testid="toggle-scale-ruler"
+          >
+            <Crosshair className="size-4" aria-hidden="true" />
+            Régua
+          </button>
+          {rulerInteractive && rulerMeasurement ? (
+            <button
+              type="button"
+              className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+              onClick={() => setRulerMeasurement(null)}
+              data-testid="clear-scale-ruler"
+              title="Limpar medição da régua"
+            >
+              Limpar
+            </button>
+          ) : null}
         </div>
 
         {mode === 'overlay' && (
@@ -1005,6 +1065,7 @@ export function ComparisonCanvas({
           }
           data-visual={preferSilhouette ? 'silhouette' : 'auto'}
           data-parking={showParkingOverlay ? 'true' : 'false'}
+          data-ruler={rulerInteractive ? 'true' : 'false'}
         >
           <div
             className="pointer-events-none absolute inset-0 opacity-60"
@@ -1031,6 +1092,14 @@ export function ComparisonCanvas({
               paddingRight: paddingPx,
             }}
           >
+            {/* Régua: pointer layer sits above graphics only while active so Deslizar stays free. */}
+            <ScaleRulerOverlay
+              active={rulerInteractive}
+              pxPerCm={rulerPxPerCm}
+              measurement={rulerMeasurement}
+              onMeasurementChange={setRulerMeasurement}
+            />
+
             {/* Ground baseline — omit in top-down (plan view has no ground line) */}
             {view !== 'top' ? (
               <div
