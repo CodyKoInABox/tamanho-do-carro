@@ -7,10 +7,16 @@ import {
   type ReactNode,
 } from 'react'
 import { cars } from '../data/cars'
+import {
+  curatedCollections,
+  type ComparisonCollection,
+} from '../data/collections'
 import { useCarReferencePhoto } from '../hooks/useCarReferencePhoto'
 import {
+  computeBrandSpotlight,
   listBrands,
   searchCars,
+  type BrandSpotlightStat,
   type CatalogSortKey,
 } from '../lib/catalog'
 import {
@@ -105,6 +111,10 @@ function mmToCmInput(mm: number): string {
 export interface CatalogExplorerProps {
   onUseAsCar1: (carId: string) => void
   onUseAsCar2: (carId: string) => void
+  /** Open a featured pair in the Comparar tab. */
+  onComparePair?: (car1Id: string, car2Id: string) => void
+  /** Open a collection’s cars in the Linha tab (up to 4). */
+  onOpenLineup?: (carIds: string[]) => void
   savedCarIds?: string[]
   onToggleSaved?: (carId: string) => void
   /** Combined catalog (custom + built-in). Defaults to built-in `cars`. */
@@ -118,6 +128,8 @@ export interface CatalogExplorerProps {
 export function CatalogExplorer({
   onUseAsCar1,
   onUseAsCar2,
+  onComparePair,
+  onOpenLineup,
   savedCarIds = [],
   onToggleSaved,
   catalog = cars,
@@ -140,6 +152,16 @@ export function CatalogExplorer({
   >(null)
 
   const brands = useMemo(() => listBrands(catalog), [catalog])
+  const catalogById = useMemo(() => {
+    const map = new Map<string, CarModel>()
+    for (const car of catalog) map.set(car.id, car)
+    return map
+  }, [catalog])
+
+  const brandSpotlight = useMemo(
+    () => computeBrandSpotlight(catalog),
+    [catalog],
+  )
 
   const stats = useMemo(() => {
     const brandCount = listBrands(catalog).length
@@ -293,6 +315,21 @@ export function CatalogExplorer({
           carro na comparação visual com um clique.
         </p>
       </div>
+
+      <CollectionsSection
+        catalogById={catalogById}
+        onComparePair={onComparePair}
+        onOpenLineup={onOpenLineup}
+      />
+
+      <BrandSpotlightBar
+        brands={brandSpotlight}
+        activeBrand={brand}
+        onSelectBrand={(next) => {
+          setBrand(next)
+          setQuery('')
+        }}
+      />
 
       <dl
         className="grid grid-cols-1 gap-3 sm:grid-cols-3"
@@ -771,6 +808,217 @@ export function CatalogExplorer({
         </table>
       </div>
     </section>
+  )
+}
+
+function CollectionsSection({
+  catalogById,
+  onComparePair,
+  onOpenLineup,
+}: {
+  catalogById: ReadonlyMap<string, CarModel>
+  onComparePair?: (car1Id: string, car2Id: string) => void
+  onOpenLineup?: (carIds: string[]) => void
+}) {
+  return (
+    <div
+      className="flex flex-col gap-3"
+      data-testid="catalog-collections"
+    >
+      <div>
+        <h2 className="font-display text-xl font-bold tracking-tight text-[var(--color-ink)] sm:text-2xl">
+          Coleções prontas para comparar
+        </h2>
+        <p className="mt-1 max-w-2xl text-sm text-[var(--color-muted)]">
+          Comparações prontas do mercado brasileiro — abra o destaque em um
+          clique ou veja a linha completa em escala.
+        </p>
+      </div>
+
+      <div
+        className="grid auto-cols-[minmax(17.5rem,20rem)] grid-flow-col gap-3 overflow-x-auto pb-1 sm:auto-cols-[minmax(18rem,1fr)] sm:grid-flow-row sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        role="list"
+        aria-label="Coleções prontas para comparar"
+      >
+        {curatedCollections.map((collection) => (
+          <CollectionCard
+            key={collection.id}
+            collection={collection}
+            catalogById={catalogById}
+            onComparePair={onComparePair}
+            onOpenLineup={onOpenLineup}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function CollectionCard({
+  collection,
+  catalogById,
+  onComparePair,
+  onOpenLineup,
+}: {
+  collection: ComparisonCollection
+  catalogById: ReadonlyMap<string, CarModel>
+  onComparePair?: (car1Id: string, car2Id: string) => void
+  onOpenLineup?: (carIds: string[]) => void
+}) {
+  const carsInCollection = collection.carIds
+    .map((id) => catalogById.get(id))
+    .filter((car): car is CarModel => Boolean(car))
+  const lineupCount = carsInCollection.length
+  const [featuredA, featuredB] = collection.featuredPair
+
+  return (
+    <article
+      role="listitem"
+      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+      data-testid={`catalog-collection-${collection.id}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h3 className="font-display text-base font-semibold leading-snug text-[var(--color-ink)]">
+            {collection.title}
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-[var(--color-muted)]">
+            {collection.subtitle}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-md bg-[var(--color-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-accent)]">
+          {collection.badge}
+        </span>
+      </div>
+
+      <ul
+        className="flex flex-wrap gap-1.5"
+        aria-label={`Carros em ${collection.title}`}
+      >
+        {carsInCollection.map((car) => (
+          <li
+            key={car.id}
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1 text-[11px] text-[var(--color-ink)]"
+            data-testid={`catalog-collection-chip-${collection.id}-${car.id}`}
+          >
+            <span className="max-w-[9rem] truncate font-medium">
+              {car.model}
+            </span>
+            <span className="tabular-nums text-[var(--color-muted)]">
+              {mmToUnit(car.dimensions.lengthMm, 'm').toLocaleString('pt-BR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}{' '}
+              m
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-auto flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={!onComparePair}
+          onClick={() => onComparePair?.(featuredA, featuredB)}
+          className="inline-flex flex-1 items-center justify-center rounded-xl bg-[var(--color-accent)] px-3 py-2 text-xs font-semibold text-[var(--color-on-accent)] transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          data-testid={`catalog-collection-compare-${collection.id}`}
+        >
+          Comparar destaque
+        </button>
+        {onOpenLineup ? (
+          <button
+            type="button"
+            onClick={() =>
+              onOpenLineup(carsInCollection.map((car) => car.id))
+            }
+            className="inline-flex flex-1 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-xs font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+            data-testid={`catalog-collection-lineup-${collection.id}`}
+          >
+            Ver linha ({lineupCount})
+          </button>
+        ) : null}
+      </div>
+    </article>
+  )
+}
+
+function BrandSpotlightBar({
+  brands,
+  activeBrand,
+  onSelectBrand,
+}: {
+  brands: readonly BrandSpotlightStat[]
+  activeBrand: string
+  onSelectBrand: (brand: string) => void
+}) {
+  return (
+    <div
+      className="flex flex-col gap-2"
+      data-testid="catalog-brand-spotlight"
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-semibold text-[var(--color-ink)]">
+          Resumo por marca
+        </h2>
+        <p className="text-xs text-[var(--color-muted)]">
+          Toque para filtrar o catálogo
+        </p>
+      </div>
+      <div
+        className="flex gap-2 overflow-x-auto pb-1"
+        role="list"
+        aria-label="Resumo por marca"
+      >
+        {brands.map((stat) => {
+          const active = activeBrand === stat.brand
+          const avgLength = mmToUnit(stat.avgLengthMm, 'm').toLocaleString(
+            'pt-BR',
+            { minimumFractionDigits: 2, maximumFractionDigits: 2 },
+          )
+          const avgWidth = mmToUnit(stat.avgWidthMm, 'cm').toLocaleString(
+            'pt-BR',
+            { maximumFractionDigits: 0 },
+          )
+          return (
+            <button
+              key={stat.brand}
+              type="button"
+              role="listitem"
+              aria-pressed={active}
+              onClick={() =>
+                onSelectBrand(active ? '' : stat.brand)
+              }
+              className={
+                active
+                  ? 'shrink-0 rounded-xl bg-[var(--color-accent)] px-3 py-2 text-left transition'
+                  : 'shrink-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-left transition hover:border-[var(--color-accent)]'
+              }
+              data-testid={`catalog-brand-pill-${stat.brand}`}
+            >
+              <span
+                className={
+                  active
+                    ? 'block text-sm font-semibold text-[var(--color-on-accent)]'
+                    : 'block text-sm font-semibold text-[var(--color-ink)]'
+                }
+              >
+                {stat.brand}
+              </span>
+              <span
+                className={
+                  active
+                    ? 'mt-0.5 block text-[11px] text-[color-mix(in_oklab,var(--color-on-accent)_85%,transparent)]'
+                    : 'mt-0.5 block text-[11px] text-[var(--color-muted)]'
+                }
+              >
+                {stat.count} {stat.count === 1 ? 'modelo' : 'modelos'} · média{' '}
+                {avgLength} m × {avgWidth} cm
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 

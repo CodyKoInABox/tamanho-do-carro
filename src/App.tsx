@@ -483,6 +483,12 @@ function App() {
             catalog={allCars}
             onUseAsCar1={useAsCar1}
             onUseAsCar2={useAsCar2}
+            onComparePair={compareLineupFirstTwo}
+            onOpenLineup={(carIds) => {
+              setLineupCarIds(carIds.slice(0, 4))
+              setGarageFocus(false)
+              setAppMode('lineup')
+            }}
             savedCarIds={savedCarIds}
             onToggleSaved={handleToggleSaved}
           />

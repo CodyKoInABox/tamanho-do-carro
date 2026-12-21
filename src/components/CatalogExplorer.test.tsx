@@ -2,7 +2,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cars } from '../data/cars'
-import { listBrands } from '../lib/catalog'
+import { curatedCollections } from '../data/collections'
+import { computeBrandSpotlight, listBrands } from '../lib/catalog'
 import { filterByMaxDimensions } from '../lib/similarity'
 import * as wikiPhoto from '../lib/wikiPhoto'
 import { CatalogExplorer } from './CatalogExplorer'
@@ -23,6 +24,105 @@ describe('CatalogExplorer', () => {
         String(cars.filter((car) => car.missingOnCarsized).length),
       ),
     ).toBeInTheDocument()
+  })
+
+  it('renders curated comparison collections with car chips', () => {
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    expect(screen.getByTestId('catalog-collections')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Coleções prontas para comparar/i }),
+    ).toBeInTheDocument()
+
+    for (const collection of curatedCollections) {
+      const card = screen.getByTestId(`catalog-collection-${collection.id}`)
+      expect(within(card).getByText(collection.title)).toBeInTheDocument()
+      expect(within(card).getByText(collection.badge)).toBeInTheDocument()
+      for (const carId of collection.carIds) {
+        expect(
+          screen.getByTestId(
+            `catalog-collection-chip-${collection.id}-${carId}`,
+          ),
+        ).toBeInTheDocument()
+      }
+    }
+  })
+
+  it('calls onComparePair and onOpenLineup from collection actions', async () => {
+    const user = userEvent.setup()
+    const onComparePair = vi.fn()
+    const onOpenLineup = vi.fn()
+    const sample = curatedCollections[0]!
+
+    render(
+      <CatalogExplorer
+        onUseAsCar1={vi.fn()}
+        onUseAsCar2={vi.fn()}
+        onComparePair={onComparePair}
+        onOpenLineup={onOpenLineup}
+      />,
+    )
+
+    await user.click(
+      screen.getByTestId(`catalog-collection-compare-${sample.id}`),
+    )
+    expect(onComparePair).toHaveBeenCalledWith(
+      sample.featuredPair[0],
+      sample.featuredPair[1],
+    )
+
+    await user.click(
+      screen.getByTestId(`catalog-collection-lineup-${sample.id}`),
+    )
+    expect(onOpenLineup).toHaveBeenCalledWith([...sample.carIds])
+  })
+
+  it('hides Ver linha when onOpenLineup is omitted', () => {
+    const sample = curatedCollections[0]!
+    render(
+      <CatalogExplorer
+        onUseAsCar1={vi.fn()}
+        onUseAsCar2={vi.fn()}
+        onComparePair={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.queryByTestId(`catalog-collection-lineup-${sample.id}`),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByTestId(`catalog-collection-compare-${sample.id}`),
+    ).toBeEnabled()
+  })
+
+  it('filters the catalog when a brand spotlight pill is clicked', async () => {
+    const user = userEvent.setup()
+    const spotlight = computeBrandSpotlight(cars, 1)[0]!
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    expect(screen.getByTestId('catalog-brand-spotlight')).toBeInTheDocument()
+    const pill = screen.getByTestId(`catalog-brand-pill-${spotlight.brand}`)
+    await user.click(pill)
+
+    expect(screen.getByTestId('catalog-filter-brand')).toHaveValue(
+      spotlight.brand,
+    )
+    const expected = cars.filter((car) => car.brand === spotlight.brand)
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(expected.length),
+    )
+
+    const rows = screen.getAllByTestId(/catalog-row-/)
+    for (const row of rows) {
+      expect(within(row).getByText(new RegExp(spotlight.brand))).toBeInTheDocument()
+    }
+
+    await user.click(pill)
+    expect(screen.getByTestId('catalog-filter-brand')).toHaveValue('')
   })
 
   it('filters by search, brand, and Só fora do CarSized', async () => {

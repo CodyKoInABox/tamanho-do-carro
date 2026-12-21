@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cars } from '../data/cars'
 import {
+  computeBrandSpotlight,
   listBrands,
   normalizeSearchText,
   searchCars,
@@ -139,5 +140,23 @@ describe('listBrands', () => {
 
     const normalized = brands.map((brand) => normalizeSearchText(brand))
     expect(normalized).toEqual([...normalized].sort((a, b) => a.localeCompare(b)))
+  })
+})
+
+describe('computeBrandSpotlight', () => {
+  it('ranks brands by model count with average dimensions', () => {
+    const spotlight = computeBrandSpotlight(cars, 5)
+    expect(spotlight).toHaveLength(5)
+    for (let i = 1; i < spotlight.length; i += 1) {
+      expect(spotlight[i - 1]!.count).toBeGreaterThanOrEqual(spotlight[i]!.count)
+    }
+    for (const stat of spotlight) {
+      expect(stat.count).toBeGreaterThan(0)
+      expect(stat.avgLengthMm).toBeGreaterThan(3000)
+      expect(stat.avgWidthMm).toBeGreaterThan(1400)
+      expect(
+        cars.filter((car) => car.brand === stat.brand).length,
+      ).toBe(stat.count)
+    }
   })
 })
