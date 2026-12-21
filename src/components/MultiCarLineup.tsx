@@ -1,5 +1,7 @@
 import {
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   Camera,
   ChevronLeft,
   ChevronRight,
@@ -26,12 +28,19 @@ import {
   toCustomPhotoView,
 } from '../lib/customPhotoStorage'
 import { downloadLineupImage } from '../lib/exportComparisonImage'
+import { downloadLineupScalePng } from '../lib/lineupExport'
 import {
   LINEUP_MAX_CARS,
   LINEUP_MIN_CARS,
   lineupColorAt,
   lineupPixelsPerMm,
 } from '../lib/lineupScale'
+import {
+  LINEUP_SORT_OPTIONS,
+  sortLineupCars,
+  type LineupSortDirection,
+  type LineupSortMetric,
+} from '../lib/lineupSort'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
 import { CarPickerModal } from './CarPickerModal'
@@ -169,9 +178,13 @@ export function MultiCarLineup({
   const [copied, setCopied] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
+  const [exportingScalePng, setExportingScalePng] = useState(false)
   const [visualMode, setVisualMode] = useState<LineupVisualMode>('auto')
   const [localPhotoTick, setLocalPhotoTick] = useState(0)
   const [calibrateCarId, setCalibrateCarId] = useState<string | null>(null)
+  const [sortMetric, setSortMetric] = useState<LineupSortMetric | null>(null)
+  const [sortDirection, setSortDirection] =
+    useState<LineupSortDirection>('desc')
 
   const carIds = carIdsProp ?? uncontrolledCarIds
   const view = viewProp ?? uncontrolledView
@@ -334,6 +347,39 @@ export function MultiCarLineup({
     }
   }
 
+  async function handleDownloadScalePng() {
+    if (exportingScalePng || cars.length < LINEUP_MIN_CARS) return
+    setExportingScalePng(true)
+    try {
+      await downloadLineupScalePng({ cars })
+    } finally {
+      setExportingScalePng(false)
+    }
+  }
+
+  function applySort(
+    metric: LineupSortMetric,
+    direction: LineupSortDirection,
+  ) {
+    const sorted = sortLineupCars(cars, metric, direction)
+    setCarIds(sorted.map((car) => car.id))
+    setSortMetric(metric)
+    setSortDirection(direction)
+  }
+
+  function handleSortMetric(metric: LineupSortMetric) {
+    const direction =
+      sortMetric === metric ? sortDirection : ('desc' as const)
+    applySort(metric, direction)
+  }
+
+  function handleSortDirectionToggle() {
+    const next: LineupSortDirection =
+      sortDirection === 'asc' ? 'desc' : 'asc'
+    const metric = sortMetric ?? 'lengthMm'
+    applySort(metric, next)
+  }
+
   function handleCompareFirstTwo() {
     if (!onCompareFirstTwo || carIds.length < 2) return
     onCompareFirstTwo(carIds[0]!, carIds[1]!)
@@ -403,6 +449,19 @@ export function MultiCarLineup({
           >
             <Download className="size-4" aria-hidden="true" />
             {exporting ? 'Gerando…' : 'Baixar PNG'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void handleDownloadScalePng()
+            }}
+            disabled={exportingScalePng}
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
+            aria-label="Baixar PNG da linha em alta resolução"
+            data-testid="lineup-download-scale-png"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            {exportingScalePng ? 'Gerando…' : 'Baixar PNG da linha'}
           </button>
         </div>
       </div>
@@ -537,6 +596,59 @@ export function MultiCarLineup({
             para adicionar outro.
           </p>
         )}
+      </div>
+
+      <div
+        className="flex flex-wrap items-center gap-2"
+        data-testid="lineup-sort-bar"
+        role="group"
+        aria-label="Ordenar linha por tamanho"
+      >
+        <span className="text-sm font-medium text-[var(--color-muted)]">
+          Ordenar:
+        </span>
+        <div className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1">
+          {LINEUP_SORT_OPTIONS.map((option) => {
+            const active = sortMetric === option.id
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSortMetric(option.id)}
+                data-testid={`lineup-sort-${option.id}`}
+                className={
+                  active
+                    ? 'rounded-lg bg-[var(--color-accent)] px-2.5 py-1.5 text-sm font-semibold text-[var(--color-on-accent)] transition'
+                    : 'rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
+                }
+              >
+                {option.label}
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            onClick={handleSortDirectionToggle}
+            aria-label={
+              sortDirection === 'asc'
+                ? 'Ordem crescente — clicar para decrescente'
+                : 'Ordem decrescente — clicar para crescente'
+            }
+            data-testid="lineup-sort-direction"
+            data-direction={sortDirection}
+            className="inline-flex size-9 items-center justify-center rounded-lg text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+          >
+            {sortDirection === 'asc' ? (
+              <ArrowUp className="size-4" aria-hidden="true" />
+            ) : (
+              <ArrowDown className="size-4" aria-hidden="true" />
+            )}
+            <span className="sr-only">
+              {sortDirection === 'asc' ? '↑' : '↓'}
+            </span>
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
