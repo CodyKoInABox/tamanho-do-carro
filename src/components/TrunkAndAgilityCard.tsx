@@ -9,6 +9,7 @@ import {
 } from '../lib/trunkCompare'
 import type { CarModel } from '../types/car'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
+import { LuggageSimulator } from './LuggageSimulator'
 
 export interface TrunkAndAgilityCardProps {
   car1: CarModel
@@ -369,6 +370,10 @@ export function TrunkAndAgilityCard({
           showAdvantage={showAdvantageB}
           advantageBadge={advantageBadge}
         />
+      </div>
+
+      <div className="mt-5">
+        <LuggageSimulator car1={car1} car2={car2} />
       </div>
 
       <div

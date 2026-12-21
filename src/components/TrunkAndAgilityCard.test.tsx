@@ -39,6 +39,13 @@ describe('TrunkAndAgilityCard', () => {
     )
     expect(screen.queryByTestId('trunk-advantage-b')).not.toBeInTheDocument()
 
+    expect(screen.getByTestId('luggage-simulator')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: /Simulador de Malas no Porta-malas/i,
+      }),
+    ).toBeInTheDocument()
+
     expect(screen.getByTestId('agility-footprint-row')).toBeInTheDocument()
     expect(screen.getByTestId('agility-tier-a')).toHaveTextContent('Ágil')
     expect(screen.getByTestId('agility-tier-b')).toHaveTextContent(
