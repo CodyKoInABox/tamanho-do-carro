@@ -144,3 +144,45 @@ export function listBrands(cars: readonly CarModel[]): string[] {
     normalizeSearchText(a).localeCompare(normalizeSearchText(b)),
   )
 }
+
+export interface BrandSpotlightStat {
+  brand: string
+  count: number
+  avgLengthMm: number
+  avgWidthMm: number
+}
+
+/** Top brands by model count, with average length/width for the spotlight strip. */
+export function computeBrandSpotlight(
+  catalog: readonly CarModel[],
+  limit = 8,
+): BrandSpotlightStat[] {
+  const byBrand = new Map<
+    string,
+    { count: number; lengthSum: number; widthSum: number }
+  >()
+  for (const car of catalog) {
+    const entry = byBrand.get(car.brand) ?? {
+      count: 0,
+      lengthSum: 0,
+      widthSum: 0,
+    }
+    entry.count += 1
+    entry.lengthSum += car.dimensions.lengthMm
+    entry.widthSum += car.dimensions.widthMm
+    byBrand.set(car.brand, entry)
+  }
+
+  return [...byBrand.entries()]
+    .map(([brand, stats]) => ({
+      brand,
+      count: stats.count,
+      avgLengthMm: Math.round(stats.lengthSum / stats.count),
+      avgWidthMm: Math.round(stats.widthSum / stats.count),
+    }))
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count
+      return a.brand.localeCompare(b.brand, 'pt-BR')
+    })
+    .slice(0, limit)
+}
