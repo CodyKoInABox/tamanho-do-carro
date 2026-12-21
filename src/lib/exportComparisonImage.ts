@@ -1,10 +1,19 @@
+import type { CarModel } from '../types/car'
+import { axleLayout } from './axleLayout'
 import {
   graphicSizeMm,
   imageUrlForView,
   type CarView,
 } from './carGraphic'
 import { formatCmLabel, formatDeltaBadge } from './format'
-import type { CarModel } from '../types/car'
+import {
+  BR_SPEED_BUMP_HEIGHT_MM,
+  DEFAULT_HUMAN_HEIGHT_MM,
+  formatHumanHeightLabel,
+  HUMAN_SILHOUETTE_PATH,
+  HUMAN_SILHOUETTE_VIEWBOX,
+  humanSizePx,
+} from './scaleReferences'
 
 export type ComparisonExportMode = 'overlay' | 'side-by-side'
 
@@ -17,6 +26,12 @@ export interface ExportComparisonOptions {
   car2Color?: string
   /** Target width of the exported artwork in CSS pixels. */
   widthPx?: number
+  /** Include the true-to-scale human silhouette when true. */
+  showHuman?: boolean
+  /** Human height in millimeters (defaults to 1750). */
+  humanHeightMm?: number
+  /** Include wheelbase / ground-clearance callouts (side view only). */
+  showWheelbaseClearance?: boolean
 }
 
 const DEFAULT_CAR1 = '#0f766e'
@@ -44,6 +59,80 @@ function primaryDimensionMm(car: CarModel, view: CarView): number {
   return view === 'side' ? car.dimensions.lengthMm : car.dimensions.widthMm
 }
 
+function humanBlock(
+  heightMm: number,
+  x: number,
+  groundY: number,
+  scale: number,
+): string {
+  const { widthPx, heightPx } = humanSizePx(heightMm, scale)
+  const y = groundY - heightPx
+  const label = escapeXml(formatHumanHeightLabel(heightMm))
+  return [
+    `<g data-testid="export-human-scale">`,
+    `<text x="${x + widthPx / 2}" y="${y - 6}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="600" fill="#5b6b78">${label}</text>`,
+    `<svg x="${x}" y="${y}" width="${widthPx}" height="${heightPx}" viewBox="0 0 ${HUMAN_SILHOUETTE_VIEWBOX.width} ${HUMAN_SILHOUETTE_VIEWBOX.height}" overflow="visible">`,
+    `<path d="${HUMAN_SILHOUETTE_PATH}" fill="#5b6b78" opacity="0.72" />`,
+    `</svg>`,
+    `</g>`,
+  ].join('')
+}
+
+function wheelbaseClearanceBlock(
+  car: CarModel,
+  color: string,
+  x: number,
+  groundY: number,
+  scale: number,
+): string {
+  const lengthMm = car.dimensions.lengthMm
+  const heightMm = car.dimensions.heightMm
+  const wheelbaseMm = car.dimensions.wheelbaseMm
+  const clearanceMm = car.dimensions.groundClearanceMm
+  const { frontX, rearX } = axleLayout(car)
+  const h = heightMm * scale
+  const y = groundY - h
+  const midX = (frontX + rearX) / 2
+  const wheelbaseY = heightMm - Math.min(heightMm * 0.08, 90)
+  const tick = Math.max(heightMm * 0.018, 18)
+  const stroke = Math.max(heightMm * 0.004, 8)
+  const fontSize = Math.max(heightMm * 0.045, 55)
+  const clearanceX = Math.min(
+    Math.max(frontX * 0.45, lengthMm * 0.08),
+    frontX - 40,
+  )
+  const bumpHeight = BR_SPEED_BUMP_HEIGHT_MM
+  const bumpWidth = Math.max(lengthMm * 0.08, 180)
+  const bumpX = clearanceX + 50
+
+  const wheelbase = [
+    `<line x1="${frontX}" y1="${wheelbaseY - tick}" x2="${frontX}" y2="${wheelbaseY + tick}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" />`,
+    `<line x1="${rearX}" y1="${wheelbaseY - tick}" x2="${rearX}" y2="${wheelbaseY + tick}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" />`,
+    `<line x1="${frontX}" y1="${wheelbaseY}" x2="${rearX}" y2="${wheelbaseY}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" opacity="0.9" />`,
+    `<rect x="${midX - lengthMm * 0.11}" y="${wheelbaseY - fontSize * 1.35}" width="${lengthMm * 0.22}" height="${fontSize * 1.15}" rx="${fontSize * 0.2}" fill="#ffffff" opacity="0.9" />`,
+    `<text x="${midX}" y="${wheelbaseY - fontSize * 0.4}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${fontSize}" font-weight="700" fill="${color}">${escapeXml(formatCmLabel(wheelbaseMm))}</text>`,
+  ]
+
+  const clearance =
+    clearanceMm === undefined
+      ? []
+      : [
+          `<rect x="${bumpX}" y="${heightMm - bumpHeight}" width="${bumpWidth}" height="${bumpHeight}" rx="${Math.min(bumpHeight * 0.35, 28)}" fill="#d5dee6" opacity="0.7" />`,
+          `<text x="${bumpX + bumpWidth / 2}" y="${heightMm - bumpHeight - fontSize * 0.35}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${fontSize * 0.72}" font-weight="600" fill="#5b6b78">lombada 10 cm</text>`,
+          `<line x1="${clearanceX}" y1="${heightMm}" x2="${clearanceX}" y2="${heightMm - clearanceMm}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" />`,
+          `<line x1="${clearanceX - tick * 0.7}" y1="${heightMm}" x2="${clearanceX + tick * 0.7}" y2="${heightMm}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" />`,
+          `<line x1="${clearanceX - tick * 0.7}" y1="${heightMm - clearanceMm}" x2="${clearanceX + tick * 0.7}" y2="${heightMm - clearanceMm}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round" />`,
+          `<text x="${clearanceX - fontSize * 0.35}" y="${heightMm - clearanceMm / 2}" text-anchor="end" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="${fontSize * 0.85}" font-weight="700" fill="${color}">${escapeXml(formatCmLabel(clearanceMm))}</text>`,
+        ]
+
+  return [
+    `<g transform="translate(${x} ${y}) scale(${scale})" data-testid="export-wheelbase-clearance" data-car-id="${escapeXml(car.id)}">`,
+    ...wheelbase,
+    ...clearance,
+    `</g>`,
+  ].join('')
+}
+
 function carBlock(
   car: CarModel,
   view: CarView,
@@ -51,6 +140,7 @@ function carBlock(
   x: number,
   groundY: number,
   scale: number,
+  showWheelbaseClearance: boolean,
 ): string {
   const { widthMm, heightMm } = graphicSizeMm(car, view)
   const w = widthMm * scale
@@ -59,6 +149,10 @@ function carBlock(
   const photo = imageUrlForView(car, view)
   const flip = view === 'side' && car.visual.flipSideHorizontal
   const label = escapeXml(`${car.brand} ${car.model}`)
+  const overlays =
+    showWheelbaseClearance && view === 'side'
+      ? wheelbaseClearanceBlock(car, color, x, groundY, scale)
+      : ''
 
   if (photo) {
     const href = escapeXml(photo)
@@ -69,6 +163,7 @@ function carBlock(
       `<g ${transform}>`,
       `<image href="${href}" width="${w}" height="${h}" preserveAspectRatio="none" />`,
       `</g>`,
+      overlays,
       `<text x="${x + w / 2}" y="${groundY + 22}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="600" fill="#14202b">${label}</text>`,
     ].join('')
   }
@@ -76,6 +171,7 @@ function carBlock(
   return [
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" fill="${color}" opacity="0.88" />`,
     `<text x="${x + w / 2}" y="${y + h / 2}" text-anchor="middle" dominant-baseline="middle" font-family="system-ui,sans-serif" font-size="14" font-weight="700" fill="#ffffff">${label}</text>`,
+    overlays,
     `<text x="${x + w / 2}" y="${groundY + 22}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#5b6b78">Silhueta proporcional</text>`,
   ].join('')
 }
@@ -125,20 +221,30 @@ export function buildComparisonExportSvg({
   car1Color = DEFAULT_CAR1,
   car2Color = DEFAULT_CAR2,
   widthPx = 1200,
+  showHuman = false,
+  humanHeightMm = DEFAULT_HUMAN_HEIGHT_MM,
+  showWheelbaseClearance = false,
 }: ExportComparisonOptions): string {
   const padding = 48
   const headerH = 56
   const calloutH = 160
   const footerH = 40
   const gap = 48
+  const includeWheelbase = showWheelbaseClearance && view === 'side'
 
   const size1 = graphicSizeMm(car1, view)
   const size2 = graphicSizeMm(car2, view)
+  const human = humanSizePx(humanHeightMm, 1)
+  const humanGapMm = showHuman ? human.widthMm + 16 : 0
   const maxWidthMm =
     mode === 'overlay'
-      ? Math.max(size1.widthMm, size2.widthMm)
-      : size1.widthMm + size2.widthMm
-  const maxHeightMm = Math.max(size1.heightMm, size2.heightMm)
+      ? Math.max(size1.widthMm, size2.widthMm) + humanGapMm
+      : size1.widthMm + size2.widthMm + humanGapMm
+  const maxHeightMm = Math.max(
+    size1.heightMm,
+    size2.heightMm,
+    showHuman ? humanHeightMm : 0,
+  )
   const usableWidth = widthPx - padding * 2
   const scale =
     mode === 'overlay'
@@ -148,9 +254,11 @@ export function buildComparisonExportSvg({
   // Recompute scale for side-by-side with a fixed gap in px.
   const sideBySideScale =
     mode === 'side-by-side'
-      ? (usableWidth - gap) / Math.max(size1.widthMm + size2.widthMm, 1)
+      ? (usableWidth - gap * (showHuman ? 2 : 1)) /
+        Math.max(size1.widthMm + size2.widthMm + humanGapMm, 1)
       : scale
   const pxPerMm = mode === 'side-by-side' ? sideBySideScale : scale
+  const humanPx = humanSizePx(humanHeightMm, pxPerMm)
 
   const stageH = maxHeightMm * pxPerMm
   const heightPx = headerH + stageH + 36 + calloutH + footerH + padding
@@ -165,19 +273,26 @@ export function buildComparisonExportSvg({
     const w1 = size1.widthMm * pxPerMm
     const w2 = size2.widthMm * pxPerMm
     const maxW = Math.max(w1, w2)
-    const x1 = padding + (maxW - w1)
-    const x2 = padding + (maxW - w2)
+    const carsLeft = padding + (showHuman ? humanPx.widthPx + 16 : 0)
+    const x1 = carsLeft + (maxW - w1)
+    const x2 = carsLeft + (maxW - w2)
     carsMarkup = [
-      carBlock(car1, view, car1Color, x1, groundY, pxPerMm),
-      carBlock(car2, view, car2Color, x2, groundY, pxPerMm),
+      showHuman
+        ? humanBlock(humanHeightMm, padding, groundY, pxPerMm)
+        : '',
+      carBlock(car1, view, car1Color, x1, groundY, pxPerMm, includeWheelbase),
+      carBlock(car2, view, car2Color, x2, groundY, pxPerMm, includeWheelbase),
     ].join('')
   } else {
     const w1 = size1.widthMm * pxPerMm
-    const x1 = padding
-    const x2 = padding + w1 + gap
+    const humanW = showHuman ? humanPx.widthPx + gap : 0
+    const xHuman = padding
+    const x1 = padding + humanW
+    const x2 = x1 + w1 + gap
     carsMarkup = [
-      carBlock(car1, view, car1Color, x1, groundY, pxPerMm),
-      carBlock(car2, view, car2Color, x2, groundY, pxPerMm),
+      showHuman ? humanBlock(humanHeightMm, xHuman, groundY, pxPerMm) : '',
+      carBlock(car1, view, car1Color, x1, groundY, pxPerMm, includeWheelbase),
+      carBlock(car2, view, car2Color, x2, groundY, pxPerMm, includeWheelbase),
     ].join('')
   }
 
