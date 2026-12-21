@@ -46,6 +46,7 @@ import {
 } from '../lib/scaleReferences'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
+import { DrivingPositionCard } from './DrivingPositionCard'
 import { ScaleReferenceGraphic } from './ScaleReferenceGraphic'
 import { SocialShareModal } from './SocialShareModal'
 import { WheelbaseClearanceOverlay } from './WheelbaseClearanceOverlay'
@@ -1152,6 +1153,8 @@ export function ComparisonCanvas({
         </div>
 
         <DimensionCallouts car1={car1} car2={car2} view={view} />
+
+        <DrivingPositionCard car1={car1} car2={car2} />
 
         <div className="flex flex-wrap items-center gap-3 text-sm text-[var(--color-muted)]">
           <span className="inline-flex items-center gap-2">
