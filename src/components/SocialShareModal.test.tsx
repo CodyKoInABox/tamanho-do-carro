@@ -262,4 +262,43 @@ describe('SocialShareModal', () => {
       /Largura \(c\/ retrovisores\)/,
     )
   })
+
+  it('exposes a collapsible Abrir no celular QR section with SVG and actions', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    })
+
+    render(
+      <SocialShareModal
+        open
+        onClose={vi.fn()}
+        carA={dolphinMini}
+        carB={kwid}
+      />,
+    )
+
+    expect(screen.getByTestId('social-share-qr')).toBeInTheDocument()
+    expect(screen.getByText('Abrir no celular (QR Code)')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /Aponte a câmera do celular para abrir esta comparação na garagem ou concessionária/,
+      ),
+    ).toBeInTheDocument()
+
+    const qrSvg = screen.getByTestId('social-share-qr-svg')
+    expect(qrSvg.innerHTML).toContain('<svg xmlns="http://www.w3.org/2000/svg"')
+    expect(qrSvg.innerHTML).toContain('fill="#000000"')
+    expect(qrSvg.innerHTML).toContain('fill="#ffffff"')
+    expect(qrSvg.innerHTML).toContain('shape-rendering="crispEdges"')
+
+    await user.click(screen.getByTestId('social-share-qr-copy-link'))
+    expect(writeText).toHaveBeenCalled()
+    expect(String(writeText.mock.calls[0]![0])).toMatch(/^https?:\/\//)
+    expect(await screen.findByTestId('social-share-feedback')).toHaveTextContent(
+      /Link da comparação copiado/,
+    )
+  })
 })
