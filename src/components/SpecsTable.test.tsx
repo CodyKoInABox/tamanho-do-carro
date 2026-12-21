@@ -65,4 +65,22 @@ describe('SpecsTable', () => {
     expect(screen.getByTestId('spec-trunk-car2')).toHaveTextContent('—')
     expect(screen.getByTestId('spec-trunk-delta')).toHaveTextContent('—')
   })
+
+  it('mostra o resumo rápido e a linha de área na vaga com barras', () => {
+    render(<SpecsTable car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.getByTestId('specs-verdict')).toBeInTheDocument()
+    expect(screen.getByTestId('specs-verdict-summary').textContent).toMatch(
+      /Carro A \(BYD Dolphin Mini\)/,
+    )
+    expect(screen.getByTestId('specs-verdict-highlights')).toBeInTheDocument()
+
+    const footprintRow = screen.getByTestId('spec-row-footprint')
+    expect(within(footprintRow).getByText('Área na vaga (m²)')).toBeInTheDocument()
+    expect(screen.getByTestId('spec-footprint-car1')).toHaveTextContent('m²')
+    expect(screen.getByTestId('spec-footprint-car2')).toHaveTextContent('m²')
+    expect(
+      within(footprintRow).getByTestId('comparison-bars'),
+    ).toBeInTheDocument()
+  })
 })
