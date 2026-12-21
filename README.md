@@ -28,6 +28,13 @@ O catálogo curado em `src/data/cars.ts` cobre **78 modelos** do mercado brasile
 - [x] Explorar catálogo (busca, filtros, ordenação e atalhos para comparar)
 - [x] Tema claro/escuro e SEO
 - [x] Deploy no GitHub Pages
+- [x] Pipeline de fotos recortadas em escala real + fallback de silhueta
+- [x] Download da comparação (`Baixar PNG` / SVG)
+- [x] Guia de contribuição em português
+
+## Contribuindo
+
+Quer incluir um modelo brasileiro ou enviar recortes transparentes em escala real? Veja o **[guia de contribuição](./CONTRIBUTING.md)** (ficha técnica em mm, estrutura `public/cars/<car-id>/`, licenças CC/livres).
 
 ## Desenvolvimento local
 
