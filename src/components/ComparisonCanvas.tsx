@@ -1,4 +1,4 @@
-import { ArrowLeftRight, BringToFront, Download } from 'lucide-react'
+import { ArrowLeftRight, BringToFront, Download, Ruler, User } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   getCarGraphicSizePx,
@@ -8,8 +8,17 @@ import {
 import { pixelsPerMm } from '../lib/dimensions'
 import { downloadComparisonImage } from '../lib/exportComparisonImage'
 import { formatCmLabel, formatDeltaBadge } from '../lib/format'
+import {
+  DEFAULT_HUMAN_HEIGHT_MM,
+  HUMAN_HEIGHT_OPTIONS,
+  HUMAN_LABEL_RESERVE_PX,
+  humanSizePx,
+  type HumanHeightMm,
+} from '../lib/scaleReferences'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
+import { HumanScaleReference } from './HumanScaleReference'
+import { WheelbaseClearanceOverlay } from './WheelbaseClearanceOverlay'
 
 export type ComparisonMode = 'overlay' | 'side-by-side'
 export type OverlayAlignment = 'rear' | 'center' | 'front'
@@ -313,6 +322,11 @@ export function ComparisonCanvas({
   const [alignment, setAlignment] = useState<OverlayAlignment>('rear')
   const [opacity, setOpacity] = useState(0.55)
   const [frontCar, setFrontCar] = useState<1 | 2>(2)
+  const [showHuman, setShowHuman] = useState(false)
+  const [humanHeightMm, setHumanHeightMm] = useState<HumanHeightMm>(
+    DEFAULT_HUMAN_HEIGHT_MM,
+  )
+  const [showWheelbaseClearance, setShowWheelbaseClearance] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
 
@@ -352,8 +366,24 @@ export function ComparisonCanvas({
   const maxWidthPx = Math.max(size1.widthPx, size2.widthPx)
   const maxHeightPx = Math.max(size1.heightPx, size2.heightPx)
   const meterPx = 1000 * scale
+  const human = humanSizePx(humanHeightMm, scale)
+  const humanGapPx = 16
+  const humanReservePx =
+    showHuman && human.widthPx > 0 ? human.widthPx + humanGapPx : 0
+  const sideGapPx = 40
+  const sideBySideContentWidth =
+    paddingPx * 2 +
+    size1.widthPx +
+    size2.widthPx +
+    humanReservePx +
+    sideGapPx * (showHuman ? 2 : 1)
+  const contentHeightPx = Math.max(
+    maxHeightPx,
+    showHuman ? human.heightPx + HUMAN_LABEL_RESERVE_PX : 0,
+  )
+  const showLateralOverlays = view === 'side' && showWheelbaseClearance
 
-  const stageHeight = Math.max(maxHeightPx + 72, 220)
+  const stageHeight = Math.max(contentHeightPx + 72, 220)
 
   const carsInPaintOrder: Array<{ car: CarModel; index: 1 | 2; color: string }> =
     frontCar === 1
@@ -377,6 +407,9 @@ export function ComparisonCanvas({
         mode,
         car1Color: CAR1_COLOR,
         car2Color: CAR2_COLOR,
+        showHuman,
+        humanHeightMm,
+        showWheelbaseClearance: showLateralOverlays,
       })
       setExportFormat(format)
     } finally {
@@ -419,6 +452,72 @@ export function ComparisonCanvas({
           >
             <Download className="size-4" aria-hidden="true" />
             {exporting ? 'Gerando…' : 'Baixar PNG'}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className={
+              showHuman
+                ? 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition'
+                : 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]'
+            }
+            aria-pressed={showHuman}
+            onClick={() => setShowHuman((current) => !current)}
+            data-testid="toggle-human-scale"
+          >
+            <User className="size-4" aria-hidden="true" />
+            Pessoa
+          </button>
+          {showHuman ? (
+            <fieldset className="min-w-0" name="human-height">
+              <legend className="sr-only">Altura da pessoa</legend>
+              <div
+                className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1"
+                data-testid="human-height-selector"
+              >
+                {HUMAN_HEIGHT_OPTIONS.map((option) => {
+                  const active = option.mm === humanHeightMm
+                  return (
+                    <button
+                      key={option.mm}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setHumanHeightMm(option.mm)}
+                      className={
+                        active
+                          ? 'rounded-lg bg-[var(--color-accent)] px-2.5 py-1.5 text-sm font-semibold text-[var(--color-on-accent)] transition'
+                          : 'rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </fieldset>
+          ) : null}
+          <button
+            type="button"
+            className={
+              showWheelbaseClearance && view === 'side'
+                ? 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition disabled:opacity-50'
+                : 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-50'
+            }
+            aria-pressed={showLateralOverlays}
+            aria-disabled={view !== 'side'}
+            disabled={view !== 'side'}
+            title={
+              view === 'side'
+                ? 'Mostrar entre-eixos e vão livre do solo'
+                : 'Disponível apenas na vista Lateral'
+            }
+            onClick={() => setShowWheelbaseClearance((current) => !current)}
+            data-testid="toggle-wheelbase-clearance"
+          >
+            <Ruler className="size-4" aria-hidden="true" />
+            Entre-eixos e vão livre
           </button>
         </div>
 
@@ -482,7 +581,10 @@ export function ComparisonCanvas({
           <div
             className="relative mx-auto"
             style={{
-              width: mode === 'side-by-side' ? '100%' : maxWidthPx + paddingPx * 2,
+              width:
+                mode === 'side-by-side'
+                  ? Math.max(stageWidth, sideBySideContentWidth)
+                  : maxWidthPx + paddingPx * 2 + humanReservePx,
               minWidth: '100%',
               height: stageHeight,
               paddingLeft: paddingPx,
@@ -500,13 +602,27 @@ export function ComparisonCanvas({
               <div
                 className="absolute"
                 style={{
-                  left: paddingPx,
+                  left: paddingPx + humanReservePx,
                   bottom: 36,
                   width: maxWidthPx,
-                  height: maxHeightPx,
+                  height: contentHeightPx,
                 }}
                 data-testid="overlay-layer"
               >
+                {showHuman ? (
+                  <div
+                    className="absolute bottom-0 transition-[left] duration-300 ease-out"
+                    style={{
+                      left: -humanReservePx,
+                      zIndex: 3,
+                    }}
+                  >
+                    <HumanScaleReference
+                      heightMm={humanHeightMm}
+                      scale={scale}
+                    />
+                  </div>
+                ) : null}
                 {carsInPaintOrder.map(({ car, index, color }) => {
                   const size = index === 1 ? size1 : size2
                   const offset = overlayOffsetPx(
@@ -527,25 +643,50 @@ export function ComparisonCanvas({
                       data-testid={`overlay-car-${index}`}
                       data-front={isFront ? 'true' : 'false'}
                     >
-                      <CarGraphic
-                        car={car}
-                        view={view}
-                        scale={scale}
-                        color={color}
-                        opacity={1}
-                        label={`Carro ${index}: ${car.brand} ${car.model}`}
-                      />
+                      <div className="relative">
+                        <CarGraphic
+                          car={car}
+                          view={view}
+                          scale={scale}
+                          color={color}
+                          opacity={1}
+                          label={`Carro ${index}: ${car.brand} ${car.model}`}
+                        />
+                        {showLateralOverlays ? (
+                          <div className="pointer-events-none absolute inset-0">
+                            <WheelbaseClearanceOverlay
+                              car={car}
+                              color={color}
+                              scale={scale}
+                              showSpeedBump={index === 1}
+                              lane={index === 1 ? 0 : 1}
+                            />
+                          </div>
+                        ) : null}
+                      </div>
                     </div>
                   )
                 })}
               </div>
             ) : (
               <div
-                className="absolute inset-x-0 flex items-end justify-center gap-6 px-4 sm:gap-10"
-                style={{ bottom: 36, height: maxHeightPx }}
+                className="absolute flex items-end justify-start gap-6 sm:gap-10"
+                style={{
+                  left: paddingPx,
+                  bottom: 36,
+                  height: contentHeightPx,
+                  width:
+                    size1.widthPx +
+                    size2.widthPx +
+                    humanReservePx +
+                    sideGapPx * (showHuman ? 2 : 1),
+                }}
                 data-testid="side-by-side-layer"
               >
-                <div className="flex flex-col items-center gap-2">
+                {showHuman ? (
+                  <HumanScaleReference heightMm={humanHeightMm} scale={scale} />
+                ) : null}
+                <div className="relative flex flex-col items-center gap-2">
                   <CarGraphic
                     car={car1}
                     view={view}
@@ -553,8 +694,19 @@ export function ComparisonCanvas({
                     color={CAR1_COLOR}
                     label={`Carro 1: ${car1.brand} ${car1.model}`}
                   />
+                  {showLateralOverlays ? (
+                    <div className="pointer-events-none absolute inset-0 flex items-end justify-center">
+                      <WheelbaseClearanceOverlay
+                        car={car1}
+                        color={CAR1_COLOR}
+                        scale={scale}
+                        showSpeedBump
+                        lane={0}
+                      />
+                    </div>
+                  ) : null}
                 </div>
-                <div className="flex flex-col items-center gap-2">
+                <div className="relative flex flex-col items-center gap-2">
                   <CarGraphic
                     car={car2}
                     view={view}
@@ -562,6 +714,17 @@ export function ComparisonCanvas({
                     color={CAR2_COLOR}
                     label={`Carro 2: ${car2.brand} ${car2.model}`}
                   />
+                  {showLateralOverlays ? (
+                    <div className="pointer-events-none absolute inset-0 flex items-end justify-center">
+                      <WheelbaseClearanceOverlay
+                        car={car2}
+                        color={CAR2_COLOR}
+                        scale={scale}
+                        showSpeedBump={false}
+                        lane={1}
+                      />
+                    </div>
+                  ) : null}
                 </div>
               </div>
             )}

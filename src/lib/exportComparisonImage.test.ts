@@ -36,6 +36,36 @@ describe('exportComparisonImage', () => {
     expect(svg).toContain('tamanhodocarro')
   })
 
+  it('includes human silhouette and wheelbase overlays when requested', () => {
+    const svg = buildComparisonExportSvg({
+      car1: dolphinMini,
+      car2: kwid,
+      view: 'side',
+      mode: 'overlay',
+      showHuman: true,
+      humanHeightMm: 1750,
+      showWheelbaseClearance: true,
+    })
+
+    expect(svg).toContain('export-human-scale')
+    expect(svg).toContain('1,75 m')
+    expect(svg).toContain('export-wheelbase-clearance')
+    expect(svg).toContain('lombada 10 cm')
+  })
+
+  it('omits wheelbase overlays outside Lateral view even when requested', () => {
+    const svg = buildComparisonExportSvg({
+      car1: dolphinMini,
+      car2: kwid,
+      view: 'front',
+      showHuman: true,
+      showWheelbaseClearance: true,
+    })
+
+    expect(svg).toContain('export-human-scale')
+    expect(svg).not.toContain('export-wheelbase-clearance')
+  })
+
   it('falls back to SVG download when canvas PNG export is unavailable', async () => {
     const createObjectURL = vi.fn((blob: Blob) => {
       expect(blob.type).toContain('image/svg+xml')
