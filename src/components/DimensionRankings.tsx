@@ -1,6 +1,7 @@
 import { ChevronDown, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { cars as defaultCars } from '../data/cars'
+import { pickDefaultFleetPairIds } from '../lib/fleetPercentiles'
 import { formatYearRange } from '../lib/labels'
 import {
   computeRanking,
@@ -11,6 +12,7 @@ import {
   type RankingMetric,
 } from '../lib/rankings'
 import type { CarModel } from '../types/car'
+import { FleetPercentileCard } from './FleetPercentileCard'
 import { SizeQuizCard } from './SizeQuizCard'
 
 export interface DimensionRankingsProps {
@@ -20,12 +22,26 @@ export interface DimensionRankingsProps {
   onComparePair?: (car1Id: string, car2Id: string) => void
   /** Catalog to rank (defaults to built-in cars). */
   catalog?: readonly CarModel[]
+  /** Optional Carro A for the fleet percentile card. */
+  car1?: CarModel
+  /** Optional Carro B for the fleet percentile card. */
+  car2?: CarModel
   /** Start expanded (default true). */
   defaultOpen?: boolean
   className?: string
 }
 
 const TOP_LIMIT = 8
+
+function resolveFleetCarId(
+  preferred: string | null | undefined,
+  catalogById: ReadonlyMap<string, CarModel>,
+  fallback: string | null,
+): string | null {
+  if (preferred && catalogById.has(preferred)) return preferred
+  if (fallback && catalogById.has(fallback)) return fallback
+  return null
+}
 
 function rankBadgeClass(rank: number): string {
   if (rank === 1) {
@@ -49,12 +65,42 @@ export function DimensionRankings({
   onUseAsCar2,
   onComparePair,
   catalog = defaultCars,
+  car1,
+  car2,
   defaultOpen = true,
   className,
 }: DimensionRankingsProps) {
   const [open, setOpen] = useState(defaultOpen)
   const [metric, setMetric] = useState<RankingMetric>('trunk')
   const [category, setCategory] = useState<CarCategory | 'all'>('all')
+
+  const catalogById = useMemo(() => {
+    const map = new Map<string, CarModel>()
+    for (const entry of catalog) map.set(entry.id, entry)
+    return map
+  }, [catalog])
+
+  const defaultPairIds = useMemo(
+    () => pickDefaultFleetPairIds(catalog),
+    [catalog],
+  )
+
+  const [localFleetCar1Id, setLocalFleetCar1Id] = useState<string | null>(null)
+  const [localFleetCar2Id, setLocalFleetCar2Id] = useState<string | null>(null)
+
+  const fleetCar1Id = resolveFleetCarId(
+    car1?.id ?? localFleetCar1Id,
+    catalogById,
+    defaultPairIds?.[0] ?? null,
+  )
+  const fleetCar2Id = resolveFleetCarId(
+    car2?.id ?? localFleetCar2Id,
+    catalogById,
+    defaultPairIds?.[1] ?? null,
+  )
+
+  const fleetCar1 = fleetCar1Id ? catalogById.get(fleetCar1Id) : undefined
+  const fleetCar2 = fleetCar2Id ? catalogById.get(fleetCar2Id) : undefined
 
   const metricDef = getRankingMetric(metric)
 
@@ -130,6 +176,20 @@ export function DimensionRankings({
           className="flex flex-col gap-4 border-t border-[var(--color-border)] px-4 py-4 sm:px-5"
           data-testid="dimension-rankings-panel"
         >
+          {fleetCar1 && fleetCar2 ? (
+            <FleetPercentileCard
+              car1={fleetCar1}
+              car2={fleetCar2}
+              cars={catalog}
+              onChangeCar1={
+                car1 && car2 ? undefined : setLocalFleetCar1Id
+              }
+              onChangeCar2={
+                car1 && car2 ? undefined : setLocalFleetCar2Id
+              }
+            />
+          ) : null}
+
           <SizeQuizCard catalog={catalog} onSelectPair={onComparePair} />
 
           <div className="flex flex-col gap-3">
