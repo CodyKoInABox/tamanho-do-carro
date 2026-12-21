@@ -13,7 +13,7 @@ describe('CarGraphic', () => {
   it('renders an SVG silhouette with exact pixel size from the shared scale', () => {
     const scale = pixelsPerMm([dolphinMini, kwid], 800)
     const { container } = render(
-      <CarGraphic car={dolphinMini} view="side" scale={scale} />,
+      <CarGraphic car={dolphinMini} view="side" scale={scale} preferSilhouette />,
     )
     const svg = container.querySelector('svg')
     expect(svg).not.toBeNull()
@@ -245,7 +245,7 @@ describe('CarGraphic', () => {
   it('renders coupe-SUV sloping profile without a spare tire', () => {
     const fastback = getCarById('fiat-fastback')!
     const { container } = render(
-      <CarGraphic car={fastback} view="side" scale={0.06} />,
+      <CarGraphic car={fastback} view="side" scale={0.06} preferSilhouette />,
     )
     expect(container.querySelector('svg')).toHaveAttribute(
       'data-profile-style',
