@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   CLEARANCE_PRESETS,
   CUSTOM_GRADE_MAX,
@@ -396,9 +396,42 @@ function ClearanceSidePanel({
   )
 }
 
+function scrapeMarker(
+  cx: number,
+  cy: number,
+  color: string,
+  label: string,
+  testId: string,
+) {
+  return (
+    <g data-testid={testId}>
+      <circle
+        cx={cx}
+        cy={cy}
+        r="14"
+        fill={color}
+        fillOpacity="0.2"
+        stroke={color}
+        strokeWidth="2"
+      />
+      <circle cx={cx} cy={cy} r="6" fill={color} fillOpacity="0.95" />
+      <text
+        x={cx}
+        y={cy - 18}
+        textAnchor="middle"
+        fill={color}
+        style={{ fontSize: 11, fontWeight: 700 }}
+      >
+        {label}
+      </text>
+      <title>{label}</title>
+    </g>
+  )
+}
+
 /**
  * True-scale side-profile diagram for garage ramp / street valeta.
- * Length, wheelbase, overhangs and obstacle depth share one mm→px scale.
+ * Cars are stacked on two lanes so full length stays inside the viewBox.
  */
 function GarageValetaDiagram({
   a,
@@ -411,22 +444,23 @@ function GarageValetaDiagram({
   obstacle: GarageValetaObstacle
   kind: GarageValetaKind
 }) {
-  const padX = 48
-  const padTop = 36
-  const groundY = 210
+  const padX = 56
+  const padTop = 28
+  const laneGap = 118
   const maxLength = Math.max(a.lengthMm, b.lengthMm, 1)
-  const scale = 520 / maxLength
+  const scale = 560 / maxLength
   const width = padX * 2 + maxLength * scale
-  const height = 260
+  const height = padTop + laneGap * 2 + 36
 
   const midX = width / 2
-  const obstacleH =
+  const obstacleH = Math.max(
     kind === 'garage-ramp'
-      ? Math.max(a.obstacleHeightMm, b.obstacleHeightMm, 1) * scale
-      : Math.max(
-          obstacle.kind === 'street-valeta' ? obstacle.depthMm : 0,
-          1,
-        ) * scale
+      ? Math.max(a.obstacleHeightMm, b.obstacleHeightMm, 1)
+      : obstacle.kind === 'street-valeta'
+        ? obstacle.depthMm
+        : 1,
+    1,
+  ) * scale
 
   const scrapeStroke = (point: ScrapePoint): string | null => {
     if (point === 'none') return null
@@ -436,21 +470,21 @@ function GarageValetaDiagram({
   function carProfile(
     side: GarageValetaSideSummary,
     color: string,
-    laneOffset: number,
+    groundY: number,
     testId: string,
   ) {
     const wb = side.wheelbaseMm * scale
     const frontOh = side.frontOverhangMm * scale
     const rearOh = side.rearOverhangMm * scale
     const clearance = side.effectiveClearanceMm * scale
-    const wheelR = Math.max(6, Math.min(14, clearance * 0.55))
-    const cx = midX + laneOffset
+    const wheelR = Math.max(7, Math.min(16, clearance * 0.55))
+    const cx = midX
     const frontAxle = cx - wb / 2
     const rearAxle = cx + wb / 2
     const nose = frontAxle - frontOh
     const tail = rearAxle + rearOh
     const underY = groundY - clearance
-    const bodyTop = underY - Math.max(28, clearance * 1.4)
+    const bodyTop = underY - Math.max(26, clearance * 1.35)
     const highlight = scrapeStroke(side.scrapePoint)
 
     const crestY =
@@ -460,6 +494,14 @@ function GarageValetaDiagram({
 
     return (
       <g data-testid={testId}>
+        <text
+          x={padX}
+          y={groundY - Math.max(52, clearance + 34)}
+          fill={color}
+          style={{ fontSize: 11, fontWeight: 600 }}
+        >
+          {side.brand} {side.model}
+        </text>
         <path
           d={[
             `M ${nose} ${underY}`,
@@ -499,19 +541,14 @@ function GarageValetaDiagram({
           strokeWidth="2.25"
         />
 
-        {/* Scrape highlight: approach / belly / departure */}
-        {highlight && side.scrapePoint === 'approach' && (
-          <circle
-            cx={nose + 4}
-            cy={underY}
-            r="7"
-            fill={highlight}
-            fillOpacity="0.85"
-            data-testid={`${testId}-scrape`}
-          >
-            <title>Risco no para-choque dianteiro</title>
-          </circle>
-        )}
+        {highlight && side.scrapePoint === 'approach' &&
+          scrapeMarker(
+            nose + 6,
+            underY,
+            highlight,
+            'Ataque',
+            `${testId}-scrape`,
+          )}
         {highlight && side.scrapePoint === 'breakover' && (
           <g data-testid={`${testId}-scrape`}>
             <line
@@ -523,23 +560,17 @@ function GarageValetaDiagram({
               strokeWidth="2.5"
               strokeDasharray="5 3"
             />
-            <circle cx={cx} cy={underY} r="7" fill={highlight} fillOpacity="0.9">
-              <title>Risco de raspar a barriga</title>
-            </circle>
+            {scrapeMarker(cx, underY, highlight, 'Barriga', `${testId}-scrape-dot`)}
           </g>
         )}
-        {highlight && side.scrapePoint === 'departure' && (
-          <circle
-            cx={tail - 4}
-            cy={underY}
-            r="7"
-            fill={highlight}
-            fillOpacity="0.85"
-            data-testid={`${testId}-scrape`}
-          >
-            <title>Risco no para-choque traseiro</title>
-          </circle>
-        )}
+        {highlight && side.scrapePoint === 'departure' &&
+          scrapeMarker(
+            tail - 6,
+            underY,
+            highlight,
+            'Saída',
+            `${testId}-scrape`,
+          )}
         {side.scrapePoint === 'none' && (
           <line
             x1={cx}
@@ -547,7 +578,7 @@ function GarageValetaDiagram({
             x2={cx}
             y2={
               kind === 'street-valeta'
-                ? groundY + obstacleH * 0.4
+                ? groundY + obstacleH * 0.35
                 : groundY - obstacleH * 0.7
             }
             stroke="#059669"
@@ -563,25 +594,53 @@ function GarageValetaDiagram({
     )
   }
 
-  const rampHalf = Math.max(90, Math.min(160, maxLength * scale * 0.22))
-  const dipHalf = Math.max(70, Math.min(140, maxLength * scale * 0.18))
+  const groundA = padTop + laneGap - 18
+  const groundB = padTop + laneGap * 2 - 10
+  const rampHalf = Math.max(100, Math.min(180, maxLength * scale * 0.24))
+  const dipHalf = Math.max(80, Math.min(160, maxLength * scale * 0.2))
 
-  let groundPath: string
-  if (kind === 'garage-ramp') {
-    groundPath = [
-      `M ${padX} ${groundY}`,
-      `L ${midX - rampHalf} ${groundY}`,
-      `L ${midX} ${groundY - obstacleH}`,
-      `L ${midX + rampHalf} ${groundY - obstacleH}`,
-      `L ${width - padX} ${groundY - obstacleH}`,
-    ].join(' ')
-  } else {
-    groundPath = [
+  function groundPathAt(groundY: number): string {
+    if (kind === 'garage-ramp') {
+      return [
+        `M ${padX} ${groundY}`,
+        `L ${midX - rampHalf} ${groundY}`,
+        `L ${midX} ${groundY - obstacleH}`,
+        `L ${midX + rampHalf} ${groundY - obstacleH}`,
+        `L ${width - padX} ${groundY - obstacleH}`,
+      ].join(' ')
+    }
+    return [
       `M ${padX} ${groundY}`,
       `L ${midX - dipHalf} ${groundY}`,
       `Q ${midX} ${groundY + obstacleH} ${midX + dipHalf} ${groundY}`,
       `L ${width - padX} ${groundY}`,
     ].join(' ')
+  }
+
+  function groundFill(groundY: number): ReactNode {
+    const path = groundPathAt(groundY)
+    if (kind === 'garage-ramp') {
+      return (
+        <path
+          d={`${path} L ${width - padX} ${groundY} Z`}
+          fill="color-mix(in oklab, var(--color-muted) 16%, transparent)"
+          stroke="none"
+        />
+      )
+    }
+    return (
+      <path
+        d={[
+          `M ${midX - dipHalf} ${groundY}`,
+          `Q ${midX} ${groundY + obstacleH} ${midX + dipHalf} ${groundY}`,
+          `L ${midX + dipHalf} ${groundY + 22}`,
+          `L ${midX - dipHalf} ${groundY + 22}`,
+          'Z',
+        ].join(' ')}
+        fill="color-mix(in oklab, var(--color-muted) 22%, transparent)"
+        stroke="none"
+      />
+    )
   }
 
   return (
@@ -595,45 +654,36 @@ function GarageValetaDiagram({
         role="img"
         aria-label="Diagrama em escala real da rampa de garagem ou valeta com pontos de raspar"
       >
-        {kind === 'garage-ramp' ? (
-          <path
-            d={`${groundPath} L ${width - padX} ${groundY} Z`}
-            fill="color-mix(in oklab, var(--color-muted) 16%, transparent)"
-            stroke="none"
-          />
-        ) : (
-          <path
-            d={[
-              `M ${midX - dipHalf} ${groundY}`,
-              `Q ${midX} ${groundY + obstacleH} ${midX + dipHalf} ${groundY}`,
-              `L ${midX + dipHalf} ${groundY + 28}`,
-              `L ${midX - dipHalf} ${groundY + 28}`,
-              'Z',
-            ].join(' ')}
-            fill="color-mix(in oklab, var(--color-muted) 22%, transparent)"
-            stroke="none"
-          />
-        )}
+        <text
+          x={padX}
+          y={18}
+          className="fill-[var(--color-muted)]"
+          style={{ fontSize: 12 }}
+        >
+          Perfil lateral em escala real · mm
+        </text>
+
+        {groundFill(groundA)}
         <path
-          d={groundPath}
+          d={groundPathAt(groundA)}
           fill="none"
           stroke="var(--color-ink)"
           strokeWidth="2.25"
           strokeLinejoin="round"
           opacity="0.65"
         />
+        {carProfile(a, CAR1_COLOR, groundA, 'garage-diagram-car-a')}
 
-        {carProfile(a, CAR1_COLOR, -maxLength * scale * 0.12, 'garage-diagram-car-a')}
-        {carProfile(b, CAR2_COLOR, maxLength * scale * 0.12, 'garage-diagram-car-b')}
-
-        <text
-          x={padX}
-          y={padTop - 8}
-          className="fill-[var(--color-muted)]"
-          style={{ fontSize: 12 }}
-        >
-          Perfil lateral em escala real · mm
-        </text>
+        {groundFill(groundB)}
+        <path
+          d={groundPathAt(groundB)}
+          fill="none"
+          stroke="var(--color-ink)"
+          strokeWidth="2.25"
+          strokeLinejoin="round"
+          opacity="0.65"
+        />
+        {carProfile(b, CAR2_COLOR, groundB, 'garage-diagram-car-b')}
       </svg>
     </div>
   )
