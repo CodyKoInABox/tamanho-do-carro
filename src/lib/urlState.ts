@@ -1,5 +1,6 @@
-import { cars, getCarById } from '../data/cars'
+import { cars } from '../data/cars'
 import { comparisonPresets, DEFAULT_LINEUP_CAR_IDS } from '../data/presets'
+import { resolveCarById } from './customCars'
 import {
   LINEUP_MAX_CARS,
   LINEUP_MIN_CARS,
@@ -79,7 +80,7 @@ export function getDefaultAppState(): AppUrlState {
 }
 
 function isCarId(id: string | null | undefined): id is string {
-  return Boolean(id && getCarById(id))
+  return Boolean(id && resolveCarById(id))
 }
 
 function parseView(value: string | null): CarView {

@@ -141,24 +141,19 @@ export function CustomCarModal({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const editing = Boolean(car)
-  const [form, setForm] = useState<FormState>(EMPTY_FORM)
+  // Parent remounts with a fresh `key` when switching create/edit targets.
+  const [form, setForm] = useState<FormState>(() =>
+    car ? carToForm(car) : EMPTY_FORM,
+  )
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [optionalsOpen, setOptionalsOpen] = useState(false)
+  const [optionalsOpen, setOptionalsOpen] = useState(() =>
+    Boolean(
+      car?.dimensions.widthWithMirrorsMm ||
+        car?.dimensions.groundClearanceMm ||
+        car?.dimensions.trunkLiters,
+    ),
+  )
   const [confirmDelete, setConfirmDelete] = useState(false)
-
-  useEffect(() => {
-    if (!open) return
-    setForm(car ? carToForm(car) : EMPTY_FORM)
-    setErrors({})
-    setOptionalsOpen(
-      Boolean(
-        car?.dimensions.widthWithMirrorsMm ||
-          car?.dimensions.groundClearanceMm ||
-          car?.dimensions.trunkLiters,
-      ),
-    )
-    setConfirmDelete(false)
-  }, [open, car])
 
   useEffect(() => {
     const dialog = dialogRef.current

@@ -11,6 +11,8 @@ export interface SimilarCarsSectionProps {
   car2: CarModel
   onCompareWithCar1: (carId: string) => void
   onCompareWithCar2: (carId: string) => void
+  /** Combined catalog (custom + built-in) used for similarity search. */
+  catalog?: readonly CarModel[]
   className?: string
 }
 
@@ -38,6 +40,7 @@ export function SimilarCarsSection({
   car2,
   onCompareWithCar1,
   onCompareWithCar2,
+  catalog = cars,
   className,
 }: SimilarCarsSectionProps) {
   const [targetSlot, setTargetSlot] = useState<TargetSlot>('a')
@@ -48,12 +51,12 @@ export function SimilarCarsSection({
 
   const matches = useMemo(
     () =>
-      findSimilarCars(target, cars, {
+      findSimilarCars(target, catalog, {
         limit: 6,
         excludeIds: [car1.id, car2.id],
         sameBodyType,
       }),
-    [target, car1.id, car2.id, sameBodyType],
+    [target, car1.id, car2.id, sameBodyType, catalog],
   )
 
   function handleCompareWithA(carId: string) {

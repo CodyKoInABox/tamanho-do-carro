@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { cars } from '../data/cars'
 import {
   CUSTOM_CARS_STORAGE_KEY,
+  createCustomCar,
   isCustomCarId,
   loadCustomCars,
   type CustomCarInput,
@@ -61,5 +62,25 @@ describe('useCustomCars', () => {
     })
     expect(result.current.customCars).toEqual([])
     expect(window.localStorage.getItem(CUSTOM_CARS_STORAGE_KEY)).toBe('[]')
+  })
+
+  it('upserts a ready CarModel without rebuilding a new id', () => {
+    const { result } = renderHook(() => useCustomCars())
+    const ready = createCustomCar({
+      ...input,
+      id: 'custom-ready-upsert-cccc33',
+      model: 'Upsert',
+    })
+
+    act(() => {
+      result.current.upsertCar(ready)
+    })
+    expect(result.current.customCars[0]?.id).toBe(ready.id)
+
+    act(() => {
+      result.current.upsertCar({ ...ready, model: 'Upsert 2' })
+    })
+    expect(result.current.customCars).toHaveLength(1)
+    expect(result.current.customCars[0]?.model).toBe('Upsert 2')
   })
 })

@@ -37,6 +37,12 @@ describe('fetchCarReferencePhoto', () => {
     clearWikiPhotoSessionCache()
   })
 
+  it('skips Wikipedia fetch for custom car ids', async () => {
+    const photo = await fetchCarReferencePhoto('custom-meu-carro-abc123')
+    expect(photo).toBeNull()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('fetches the Wikipedia summary thumbnail for a mapped car', async () => {
     const photo = await fetchCarReferencePhoto('byd-dolphin-mini')
     expect(photo).toEqual({

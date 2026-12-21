@@ -21,6 +21,11 @@ export interface UseCustomCarsResult {
   addCustomCar: (input: CustomCarInput) => CarModel
   /** Update an existing custom car (input must include `id`). */
   updateCustomCar: (input: CustomCarInput & { id: string }) => CarModel
+  /**
+   * Persist a ready `CarModel` (add or replace by id) and sync React state.
+   * Used by CarPickerModal after CustomCarModal save.
+   */
+  upsertCar: (car: CarModel) => void
   /** Delete by id and refresh state. */
   deleteCustomCar: (id: string) => void
   /** Resolve against live custom list + built-in catalog. */
@@ -55,6 +60,11 @@ export function useCustomCars(): UseCustomCarsResult {
     return car
   }, [])
 
+  const upsertCar = useCallback((car: CarModel) => {
+    const exists = loadCustomCars().some((existing) => existing.id === car.id)
+    setCustomCars(exists ? persistUpdate(car) : persistAdd(car))
+  }, [])
+
   const remove = useCallback((id: string) => {
     setCustomCars(persistDelete(id))
   }, [])
@@ -73,6 +83,7 @@ export function useCustomCars(): UseCustomCarsResult {
     allCars,
     addCustomCar: add,
     updateCustomCar: update,
+    upsertCar,
     deleteCustomCar: remove,
     getById,
     reload,

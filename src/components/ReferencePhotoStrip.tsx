@@ -1,6 +1,7 @@
 import { Camera, ExternalLink, Images } from 'lucide-react'
 import { useState } from 'react'
 import { useCarReferencePhoto } from '../hooks/useCarReferencePhoto'
+import { isCustomCarId } from '../lib/customCars'
 import { formatYearRange } from '../lib/labels'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
@@ -94,7 +95,10 @@ function ReferencePhotoCard({
   accent: string
   onCalibratePhoto?: (carId: string) => void
 }) {
-  const { photo, loading } = useCarReferencePhoto(car.id, { enabled: true })
+  const custom = isCustomCarId(car.id)
+  const { photo, loading } = useCarReferencePhoto(car.id, {
+    enabled: !custom,
+  })
   const silhouetteScale = 160 / Math.max(car.dimensions.lengthMm, 1)
   const [imgFailed, setImgFailed] = useState(false)
   const showPhoto = Boolean(photo?.imageUrl) && !imgFailed
@@ -156,6 +160,14 @@ function ReferencePhotoCard({
             <p className="text-xs text-[var(--color-muted)]">
               {formatYearRange(car.yearStart, car.yearEnd)}
             </p>
+            {custom ? (
+              <span
+                className="mt-1 inline-flex rounded-md bg-[color-mix(in_oklab,var(--color-accent)_18%,transparent)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--color-accent)] uppercase"
+                data-testid={`reference-photo-custom-badge-${slot.toLowerCase()}`}
+              >
+                Carro personalizado
+              </span>
+            ) : null}
           </div>
           {onCalibratePhoto ? (
             <button
@@ -172,7 +184,14 @@ function ReferencePhotoCard({
           ) : null}
         </div>
 
-        {photo?.pageUrl ? (
+        {custom ? (
+          <p
+            className="text-[11px] text-[var(--color-muted)]"
+            data-testid={`reference-photo-custom-hint-${slot.toLowerCase()}`}
+          >
+            Sem foto na Wikipédia — use o Estúdio para calibrar uma foto real.
+          </p>
+        ) : photo?.pageUrl ? (
           <a
             href={photo.pageUrl}
             target="_blank"

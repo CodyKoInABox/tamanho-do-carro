@@ -151,9 +151,12 @@ function SegmentedControl<T extends string>({
   )
 }
 
-function resolveLineupCars(ids: readonly string[]): CarModel[] {
+function resolveLineupCars(
+  ids: readonly string[],
+  resolveCar: (id: string) => CarModel | undefined = getCarById,
+): CarModel[] {
   return ids
-    .map((id) => getCarById(id))
+    .map((id) => resolveCar(id))
     .filter((car): car is CarModel => car != null)
 }
 
@@ -186,6 +189,12 @@ export interface MultiCarLineupProps {
   customPhotoRevision?: number
   /** Notify parent after a local photo is applied or removed. */
   onCustomPhotosChange?: () => void
+  /** Combined catalog (custom + built-in) for the picker. */
+  catalog?: readonly CarModel[]
+  /** Resolve car ids including user-defined custom cars. */
+  resolveCar?: (id: string) => CarModel | undefined
+  onPersistCustomCar?: (car: CarModel) => void
+  onDeleteCustomCar?: (carId: string) => void
 }
 
 /**
@@ -204,6 +213,10 @@ export function MultiCarLineup({
   onCompareFirstTwo,
   customPhotoRevision = 0,
   onCustomPhotosChange,
+  catalog,
+  resolveCar = getCarById,
+  onPersistCustomCar,
+  onDeleteCustomCar,
 }: MultiCarLineupProps) {
   const [uncontrolledCarIds, setUncontrolledCarIds] = useState<string[]>(() => [
     ...DEFAULT_LINEUP_CAR_IDS,
@@ -251,16 +264,16 @@ export function MultiCarLineup({
   }, [copied])
 
   const cars = useMemo(() => {
-    return resolveLineupCars(carIds).map(mergeCarWithCustomPhotos)
+    return resolveLineupCars(carIds, resolveCar).map(mergeCarWithCustomPhotos)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- photoRevision bump
-  }, [carIds, photoRevision])
+  }, [carIds, photoRevision, resolveCar])
   const hasAnyPhoto = useMemo(
     () => cars.some((car) => hasPhotoForView(car, view)),
     [cars, view],
   )
   const calibrateCar = calibrateCarId
     ? (cars.find((car) => car.id === calibrateCarId) ??
-      getCarById(calibrateCarId) ??
+      resolveCar(calibrateCarId) ??
       null)
     : null
   const activePresetId = useMemo(() => {
@@ -843,6 +856,9 @@ export function MultiCarLineup({
               : undefined
           }
           excludeIds={pickerExcludeIds}
+          catalog={catalog}
+          onPersistCustomCar={onPersistCustomCar}
+          onDeleteCustomCar={onDeleteCustomCar}
           onClose={() => setPickerMode(null)}
           onSelect={(carId) => {
             if (pickerMode.type === 'add') addCar(carId)
