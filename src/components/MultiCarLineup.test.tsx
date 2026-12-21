@@ -151,7 +151,7 @@ describe('MultiCarLineup', () => {
     expect(screen.getByTestId('lineup-side-by-side')).toBeInTheDocument()
   })
 
-  it('loads a lineup preset and highlights extremes in the specs table', async () => {
+  it('loads a lineup preset and highlights extremes in the specs matrix', async () => {
     const user = userEvent.setup()
     render(<MultiCarLineup />)
 
@@ -170,13 +170,15 @@ describe('MultiCarLineup', () => {
       within(screen.getByTestId('lineup-slot-3')).getByText(/BYD Song Plus/),
     ).toBeInTheDocument()
 
-    const lengthRow = screen.getByTestId('lineup-spec-row-length')
-    const cells = within(lengthRow).getAllByTestId(/lineup-spec-length-/)
+    expect(screen.getByTestId('lineup-specs-matrix')).toBeInTheDocument()
+    const lengthRow = screen.getByTestId('lineup-matrix-row-length')
+    const cells = within(lengthRow).getAllByTestId(/lineup-matrix-length-/)
     const extremes = cells
       .map((cell) => cell.getAttribute('data-extreme'))
       .filter(Boolean)
     expect(extremes).toContain('max')
     expect(extremes).toContain('min')
+    expect(screen.getByTestId('lineup-matrix-delta-length')).toBeInTheDocument()
   })
 
   it('reorders cars left and right', async () => {

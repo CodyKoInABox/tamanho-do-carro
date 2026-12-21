@@ -26,7 +26,6 @@ import {
   toCustomPhotoView,
 } from '../lib/customPhotoStorage'
 import { downloadLineupImage } from '../lib/exportComparisonImage'
-import { formatLinearMm, formatOptionalNumber, type LinearUnit } from '../lib/format'
 import {
   LINEUP_MAX_CARS,
   LINEUP_MIN_CARS,
@@ -36,6 +35,7 @@ import {
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
 import { CarPickerModal } from './CarPickerModal'
+import { LineupSpecsMatrix } from './LineupSpecsMatrix'
 import { PhotoCalibrationModal } from './PhotoCalibrationModal'
 
 export type LineupLayout = 'side-by-side' | 'stacked-rear'
@@ -57,58 +57,6 @@ const LAYOUT_OPTIONS: { id: LineupLayout; label: string }[] = [
 const VISUAL_OPTIONS: { id: LineupVisualMode; label: string }[] = [
   { id: 'auto', label: 'Auto' },
   { id: 'silhouette', label: 'Silhueta' },
-]
-
-const UNIT_OPTIONS: { id: LinearUnit; label: string }[] = [
-  { id: 'cm', label: 'cm' },
-  { id: 'mm', label: 'mm' },
-  { id: 'm', label: 'm' },
-]
-
-type SpecRowDef = {
-  id: string
-  label: string
-  kind: 'linear' | 'liters'
-  getValue: (car: CarModel) => number | undefined
-}
-
-const LINEUP_SPEC_ROWS: SpecRowDef[] = [
-  {
-    id: 'length',
-    label: 'Comprimento',
-    kind: 'linear',
-    getValue: (car) => car.dimensions.lengthMm,
-  },
-  {
-    id: 'width',
-    label: 'Largura',
-    kind: 'linear',
-    getValue: (car) => car.dimensions.widthMm,
-  },
-  {
-    id: 'height',
-    label: 'Altura',
-    kind: 'linear',
-    getValue: (car) => car.dimensions.heightMm,
-  },
-  {
-    id: 'wheelbase',
-    label: 'Entre-eixos',
-    kind: 'linear',
-    getValue: (car) => car.dimensions.wheelbaseMm,
-  },
-  {
-    id: 'ground-clearance',
-    label: 'Vão livre',
-    kind: 'linear',
-    getValue: (car) => car.dimensions.groundClearanceMm,
-  },
-  {
-    id: 'trunk',
-    label: 'Porta-malas',
-    kind: 'liters',
-    getValue: (car) => car.dimensions.trunkLiters,
-  },
 ]
 
 function SegmentedControl<T extends string>({
@@ -160,15 +108,6 @@ function resolveLineupCars(
     .filter((car): car is CarModel => car != null)
 }
 
-function extremesOf(values: readonly (number | undefined)[]): {
-  min: number | null
-  max: number | null
-} {
-  const defined = values.filter((v): v is number => v !== undefined)
-  if (defined.length === 0) return { min: null, max: null }
-  return { min: Math.min(...defined), max: Math.max(...defined) }
-}
-
 export interface MultiCarLineupProps {
   className?: string
   /** Controlled car IDs (2–4). Falls back to the default lineup when omitted. */
@@ -199,7 +138,7 @@ export interface MultiCarLineupProps {
 
 /**
  * Multi-car Brazilian lineup (2–4 cars) on one shared true-to-scale stage,
- * with presets, reorder controls, and a compact specs table.
+ * with presets, reorder controls, and a specs comparison matrix.
  */
 export function MultiCarLineup({
   className,
@@ -224,7 +163,6 @@ export function MultiCarLineup({
   const [uncontrolledView, setUncontrolledView] = useState<CarView>('side')
   const [uncontrolledLayout, setUncontrolledLayout] =
     useState<LineupLayout>('side-by-side')
-  const [unit, setUnit] = useState<LinearUnit>('cm')
   const [pickerMode, setPickerMode] = useState<
     null | { type: 'add' } | { type: 'replace'; index: number }
   >(null)
@@ -840,7 +778,7 @@ export function MultiCarLineup({
         </div>
       ) : null}
 
-      <LineupSpecsTable cars={cars} unit={unit} onUnitChange={setUnit} />
+      <LineupSpecsMatrix cars={cars} />
 
       {pickerMode && (
         <CarPickerModal
@@ -881,166 +819,6 @@ export function MultiCarLineup({
           }}
         />
       )}
-    </section>
-  )
-}
-
-function LineupSpecsTable({
-  cars,
-  unit,
-  onUnitChange,
-}: {
-  cars: CarModel[]
-  unit: LinearUnit
-  onUnitChange: (unit: LinearUnit) => void
-}) {
-  const rows = useMemo(() => {
-    return LINEUP_SPEC_ROWS.map((row) => {
-      const values = cars.map((car) => row.getValue(car))
-      const { min, max } = extremesOf(values)
-      const uniqueExtremes =
-        min !== null && max !== null && min !== max
-      return {
-        ...row,
-        values,
-        min,
-        max,
-        highlight: uniqueExtremes,
-        labels: values.map((value) => {
-          if (value === undefined) return '—'
-          if (row.kind === 'linear') return formatLinearMm(value, unit)
-          return formatOptionalNumber(value, 'L')
-        }),
-      }
-    })
-  }, [cars, unit])
-
-  return (
-    <section
-      className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5"
-      data-testid="lineup-specs-table"
-      aria-labelledby="lineup-specs-title"
-    >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2
-            id="lineup-specs-title"
-            className="font-display text-xl font-bold tracking-tight text-[var(--color-ink)] sm:text-2xl"
-          >
-            Comparativo compacto
-          </h2>
-          <p className="mt-1 max-w-xl text-sm text-[var(--color-muted)]">
-            Maior e menor valor destacados em cada linha — escaneie rápido entre
-            os {cars.length} carros.
-          </p>
-        </div>
-        <fieldset data-testid="lineup-unit-toggle">
-          <legend className="sr-only">Unidade das dimensões lineares</legend>
-          <div className="inline-flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1">
-            {UNIT_OPTIONS.map((option) => {
-              const active = option.id === unit
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onUnitChange(option.id)}
-                  className={
-                    active
-                      ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-[var(--color-on-accent)]'
-                      : 'rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
-                  }
-                >
-                  {option.label}
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
-      </div>
-
-      <div
-        className="mt-5 overflow-x-auto"
-        role="region"
-        aria-labelledby="lineup-specs-title"
-        tabIndex={0}
-      >
-        <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
-          <caption className="sr-only">
-            Comparativo de dimensões entre {cars.length} carros
-          </caption>
-          <thead>
-            <tr className="border-b border-[var(--color-border)] text-[var(--color-muted)]">
-              <th scope="col" className="py-2 pr-3 font-medium">
-                Medida
-              </th>
-              {cars.map((car, index) => (
-                <th
-                  key={`${car.id}-head-${index}`}
-                  scope="col"
-                  className="px-3 py-2 font-medium"
-                >
-                  <span className="inline-flex items-center gap-2">
-                    <span
-                      className="size-2.5 rounded-full"
-                      style={{ backgroundColor: lineupColorAt(index) }}
-                      aria-hidden="true"
-                    />
-                    <span className="max-w-[8rem] truncate">
-                      {car.brand} {car.model}
-                    </span>
-                  </span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr
-                key={row.id}
-                data-testid={`lineup-spec-row-${row.id}`}
-                className="border-b border-[var(--color-border)] last:border-b-0"
-              >
-                <th
-                  scope="row"
-                  className="py-3 pr-3 font-medium text-[var(--color-ink)]"
-                >
-                  {row.label}
-                </th>
-                {row.labels.map((label, index) => {
-                  const value = row.values[index]
-                  const isMax =
-                    row.highlight && value !== undefined && value === row.max
-                  const isMin =
-                    row.highlight && value !== undefined && value === row.min
-                  return (
-                    <td
-                      key={`${row.id}-${index}`}
-                      className="px-3 py-3 tabular-nums"
-                      data-testid={`lineup-spec-${row.id}-${index}`}
-                      data-extreme={
-                        isMax ? 'max' : isMin ? 'min' : undefined
-                      }
-                    >
-                      <span
-                        className={
-                          isMax
-                            ? 'rounded-md bg-[color-mix(in_oklab,var(--color-accent)_22%,transparent)] px-1.5 py-0.5 font-semibold text-[var(--color-ink)]'
-                            : isMin
-                              ? 'rounded-md bg-[color-mix(in_oklab,var(--color-muted)_18%,transparent)] px-1.5 py-0.5 text-[var(--color-muted)]'
-                              : 'text-[var(--color-ink)]'
-                        }
-                      >
-                        {label}
-                      </span>
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </section>
   )
 }
