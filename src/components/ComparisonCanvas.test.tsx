@@ -187,6 +187,112 @@ describe('ComparisonCanvas', () => {
         car2: kwid,
         view: 'side',
         mode: 'overlay',
+        showHuman: false,
+        humanHeightMm: 1750,
+        showWheelbaseClearance: false,
+      }),
+    )
+  })
+
+  it('toggles the Pessoa silhouette and switches 1,60 m / 1,75 m / 1,90 m heights', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.queryByTestId('human-scale-reference')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('human-height-selector')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('toggle-human-scale'))
+    expect(screen.getByTestId('toggle-human-scale')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+
+    const human = screen.getByTestId('human-scale-reference')
+    expect(human).toHaveAttribute('data-height-mm', '1750')
+    expect(screen.getByTestId('human-height-label')).toHaveTextContent('1,75 m')
+    expect(screen.getByTestId('human-height-selector')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '1,60 m' }))
+    expect(human).toHaveAttribute('data-height-mm', '1600')
+    expect(screen.getByTestId('human-height-label')).toHaveTextContent('1,60 m')
+
+    await user.click(screen.getByRole('button', { name: '1,90 m' }))
+    expect(human).toHaveAttribute('data-height-mm', '1900')
+    expect(screen.getByTestId('human-height-label')).toHaveTextContent('1,90 m')
+
+    await user.click(screen.getByRole('button', { name: '1,75 m' }))
+    expect(human).toHaveAttribute('data-height-mm', '1750')
+
+    await user.click(screen.getByTestId('toggle-human-scale'))
+    expect(screen.queryByTestId('human-scale-reference')).not.toBeInTheDocument()
+  })
+
+  it('shows the human silhouette in Frontal, Traseira and Lado a lado modes', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    await user.click(screen.getByTestId('toggle-human-scale'))
+    expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
+
+    const viewGroup = screen.getByRole('group', { name: 'Vista' })
+    await user.click(within(viewGroup).getByRole('button', { name: 'Frontal' }))
+    expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
+
+    await user.click(
+      within(viewGroup).getByRole('button', { name: 'Traseira' }),
+    )
+    expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Lado a lado' }))
+    expect(screen.getByTestId('side-by-side-layer')).toBeInTheDocument()
+    expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
+  })
+
+  it('toggles wheelbase and ground-clearance overlays in Lateral view only', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const overlayToggle = screen.getByTestId('toggle-wheelbase-clearance')
+    expect(overlayToggle).not.toBeDisabled()
+    expect(
+      screen.queryByTestId('wheelbase-clearance-overlay'),
+    ).not.toBeInTheDocument()
+
+    await user.click(overlayToggle)
+    expect(overlayToggle).toHaveAttribute('aria-pressed', 'true')
+    const overlays = screen.getAllByTestId('wheelbase-clearance-overlay')
+    expect(overlays).toHaveLength(2)
+    expect(screen.getAllByTestId('wheelbase-callout')).toHaveLength(2)
+    expect(screen.getAllByTestId('ground-clearance-callout')).toHaveLength(2)
+    expect(screen.getAllByTestId('speed-bump-reference')).toHaveLength(2)
+
+    const viewGroup = screen.getByRole('group', { name: 'Vista' })
+    await user.click(within(viewGroup).getByRole('button', { name: 'Frontal' }))
+    expect(overlayToggle).toBeDisabled()
+    expect(
+      screen.queryByTestId('wheelbase-clearance-overlay'),
+    ).not.toBeInTheDocument()
+
+    await user.click(within(viewGroup).getByRole('button', { name: 'Lateral' }))
+    expect(overlayToggle).not.toBeDisabled()
+    expect(screen.getAllByTestId('wheelbase-clearance-overlay')).toHaveLength(2)
+  })
+
+  it('exports active overlays when Pessoa and Entre-eixos toggles are on', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    await user.click(screen.getByTestId('toggle-human-scale'))
+    await user.click(screen.getByRole('button', { name: '1,60 m' }))
+    await user.click(screen.getByTestId('toggle-wheelbase-clearance'))
+    await user.click(screen.getByTestId('download-comparison'))
+
+    expect(downloadComparisonImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        showHuman: true,
+        humanHeightMm: 1600,
+        showWheelbaseClearance: true,
+        view: 'side',
       }),
     )
   })
