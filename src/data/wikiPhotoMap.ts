@@ -190,6 +190,38 @@ export const WIKI_PHOTO_MAP: Readonly<Record<string, WikiPhotoRef>> = {
   'audi-a3': { lang: 'en', title: 'Audi_A3' },
   'bmw-x3': { lang: 'en', title: 'BMW_X3' },
   'vw-voyage': { lang: 'pt', title: 'Volkswagen_Voyage' },
+
+  // ─── Clássicos & ícones do Brasil ────────────────────────────────────
+  'vw-fusca': { lang: 'pt', title: 'Volkswagen_Fusca' },
+  'vw-kombi': { lang: 'pt', title: 'Volkswagen_Kombi' },
+  'vw-gol-quadrado': { lang: 'pt', title: 'Volkswagen_Gol' },
+  'vw-santana': { lang: 'pt', title: 'Volkswagen_Santana' },
+  'chevrolet-opala': { lang: 'pt', title: 'Chevrolet_Opala' },
+  'chevrolet-chevette': { lang: 'en', title: 'Chevrolet_Chevette' },
+  'chevrolet-monza': { lang: 'pt', title: 'Chevrolet_Monza' },
+  'chevrolet-corsa-wind': { lang: 'pt', title: 'Chevrolet_Corsa' },
+  'fiat-uno-mille': { lang: 'pt', title: 'Fiat_Uno' },
+  'fiat-palio-gen1': { lang: 'pt', title: 'Fiat_Palio' },
+  'ford-escort-xr3': { lang: 'en', title: 'Ford_Escort_(Europe)' },
+  'ford-ka-bolinha': { lang: 'en', title: 'Ford_Ka' },
+  'honda-civic-gen6': { lang: 'en', title: 'Honda_Civic_(sixth_generation)' },
+  'toyota-corolla-gen9': { lang: 'en', title: 'Toyota_Corolla_(E120)' },
+
+  // ─── Lançamentos & destaques BR (faltantes) ──────────────────────────
+  'volvo-ex90': { lang: 'en', title: 'Volvo_EX90' },
+  'suzuki-jimny-sierra': { lang: 'en', title: 'Suzuki_Jimny' },
+  'mitsubishi-pajero-sport': { lang: 'en', title: 'Mitsubishi_Pajero_Sport' },
+  'mitsubishi-eclipse-cross': { lang: 'en', title: 'Mitsubishi_Eclipse_Cross' },
+  'subaru-forester': { lang: 'en', title: 'Subaru_Forester' },
+  'ford-f-150': { lang: 'en', title: 'Ford_F-Series' },
+  'ram-1500': { lang: 'en', title: 'Ram_1500' },
+  'jeep-wrangler': { lang: 'en', title: 'Jeep_Wrangler' },
+  'kia-sorento': { lang: 'en', title: 'Kia_Sorento' },
+  'hyundai-ioniq-5': { lang: 'en', title: 'Hyundai_Ioniq_5' },
+  'citroen-c4-cactus': { lang: 'en', title: 'Citroën_C4_Cactus' },
+  'vw-id4': { lang: 'en', title: 'Volkswagen_ID.4' },
+  'gwm-tank-500': { lang: 'en', title: 'Tank_500' },
+  'audi-q5': { lang: 'en', title: 'Audi_Q5' },
 }
 
 /** Lookup helper for a catalog car id. */

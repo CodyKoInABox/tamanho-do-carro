@@ -4,7 +4,7 @@ import { WIKI_PHOTO_MAP, getWikiPhotoRef } from './wikiPhotoMap'
 
 describe('WIKI_PHOTO_MAP coverage', () => {
   it('maps every catalog car id (100% coverage)', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(130)
+    expect(cars.length).toBeGreaterThanOrEqual(160)
     expect(cars.length).toBe(Object.keys(WIKI_PHOTO_MAP).length)
 
     for (const car of cars) {

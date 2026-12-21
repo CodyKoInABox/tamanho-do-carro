@@ -22,11 +22,11 @@ const POWERTRAINS = new Set([
 ])
 
 describe('Brazilian car catalog integrity', () => {
-  it('contains at least 130 unique Brazilian market models', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(130)
+  it('contains at least 160 unique Brazilian market models', () => {
+    expect(cars.length).toBeGreaterThanOrEqual(160)
     const ids = cars.map((car) => car.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(new Set(ids).size).toBeGreaterThanOrEqual(130)
+    expect(new Set(ids).size).toBeGreaterThanOrEqual(160)
   })
 
   it('has unique slug ids', () => {
@@ -50,7 +50,7 @@ describe('Brazilian car catalog integrity', () => {
       expect(POWERTRAINS.has(car.powertrain)).toBe(true)
       expect(typeof car.popularInBrazil).toBe('boolean')
       expect(typeof car.missingOnCarsized).toBe('boolean')
-      expect(car.yearStart).toBeGreaterThanOrEqual(2000)
+      expect(car.yearStart).toBeGreaterThanOrEqual(1970)
       expect(
         car.yearEnd === null || car.yearEnd >= car.yearStart,
       ).toBe(true)
@@ -67,7 +67,8 @@ describe('Brazilian car catalog integrity', () => {
       expect(d.heightMm).toBeGreaterThanOrEqual(1200)
       expect(d.heightMm).toBeLessThanOrEqual(2200)
       expect(d.wheelbaseMm).toBeGreaterThanOrEqual(2000)
-      expect(d.wheelbaseMm).toBeLessThanOrEqual(3600)
+      // Full-size pickups (F-150 SuperCrew, etc.) exceed 3600 mm.
+      expect(d.wheelbaseMm).toBeLessThanOrEqual(3750)
 
       if (d.widthWithMirrorsMm !== undefined) {
         expect(d.widthWithMirrorsMm).toBeGreaterThan(d.widthMm)
@@ -244,6 +245,34 @@ describe('Brazilian car catalog integrity', () => {
       'audi-a3',
       'bmw-x3',
       'vw-voyage',
+      'vw-fusca',
+      'vw-kombi',
+      'vw-gol-quadrado',
+      'vw-santana',
+      'chevrolet-opala',
+      'chevrolet-chevette',
+      'chevrolet-monza',
+      'chevrolet-corsa-wind',
+      'fiat-uno-mille',
+      'fiat-palio-gen1',
+      'ford-escort-xr3',
+      'ford-ka-bolinha',
+      'honda-civic-gen6',
+      'toyota-corolla-gen9',
+      'volvo-ex90',
+      'suzuki-jimny-sierra',
+      'mitsubishi-pajero-sport',
+      'mitsubishi-eclipse-cross',
+      'subaru-forester',
+      'ford-f-150',
+      'ram-1500',
+      'jeep-wrangler',
+      'kia-sorento',
+      'hyundai-ioniq-5',
+      'citroen-c4-cactus',
+      'vw-id4',
+      'gwm-tank-500',
+      'audi-q5',
     ]
 
     for (const id of requiredIds) {
