@@ -11,12 +11,7 @@ import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
 import type { CarView } from './lib/carGraphic'
-import {
-  initTheme,
-  resolveTheme,
-  toggleTheme,
-  type Theme,
-} from './lib/theme'
+import { initTheme, toggleTheme, type Theme } from './lib/theme'
 import {
   buildShareableUrl,
   parseComparisonState,
@@ -67,12 +62,6 @@ function App() {
   useEffect(() => {
     syncComparisonUrl({ car1Id, car2Id, view, mode })
   }, [car1Id, car2Id, view, mode])
-
-  useEffect(() => {
-    // Keep React state aligned if something else applied the theme first
-    // (e.g. the inline pre-paint script in index.html).
-    setThemeState(resolveTheme())
-  }, [])
 
   function handleToggleTheme() {
     setThemeState(toggleTheme())
