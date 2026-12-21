@@ -9,6 +9,7 @@ import {
 } from '../lib/trunkCompare'
 import type { CarModel } from '../types/car'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
+import { SpaceEfficiencyCard } from './SpaceEfficiencyCard'
 import { LuggageSimulator } from './LuggageSimulator'
 import { PickupBedCard } from './PickupBedCard'
 
@@ -437,6 +438,10 @@ export function TrunkAndAgilityCard({
           Δ área (A − B):{' '}
           {formatAreaDelta(comparison.a.footprintM2, comparison.b.footprintM2)}
         </p>
+      </div>
+
+      <div className="mt-5">
+        <SpaceEfficiencyCard car1={car1} car2={car2} />
       </div>
     </section>
   )
