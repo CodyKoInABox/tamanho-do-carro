@@ -34,6 +34,19 @@ export interface CarDimensions {
 }
 
 /**
+ * Optional silhouette sub-archetype override.
+ * When omitted, the renderer infers a style from `bodyType`, segment, ratios,
+ * powertrain, and a curated set of Brazilian model IDs.
+ */
+export type ProfileStyle =
+  | 'suv-coupe'
+  | 'suv-offroad'
+  | 'city-ev'
+  | 'pickup-compact'
+  | 'pickup-midsize'
+  | 'sedan-fastback'
+
+/**
  * Visual metadata for true-to-scale silhouettes and optional real photos.
  * Ratios describe the side-profile split (hood / cabin / trunk) and roof slope.
  */
@@ -52,6 +65,11 @@ export interface CarVisualMeta {
   photoLicense?: string
   /** Canonical URL of the original photo or license page. */
   photoSourceUrl?: string
+  /**
+   * Optional silhouette sub-archetype. Prefer leaving unset so inference
+   * covers the catalog; set only for models that need an explicit look.
+   */
+  profileStyle?: ProfileStyle
   /** Fraction of side length devoted to the hood / front overhang region (0–1). */
   hoodRatio: number
   /** Fraction of side length devoted to the cabin / greenhouse (0–1). */
