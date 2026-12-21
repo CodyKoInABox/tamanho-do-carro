@@ -80,7 +80,9 @@ describe('SocialShareModal', () => {
     })
     expect(dialog).toBeInTheDocument()
     expect(screen.getByTestId('social-share-modal')).toHaveAttribute('open')
-    expect(screen.getByText(/BYD Dolphin Mini vs Renault Kwid/)).toBeInTheDocument()
+    expect(
+      screen.getAllByText(/BYD Dolphin Mini vs Renault Kwid/).length,
+    ).toBeGreaterThan(0)
 
     await waitFor(() => {
       expect(screen.getByAltText(/Prévia do card/)).toBeInTheDocument()
@@ -191,5 +193,73 @@ describe('SocialShareModal', () => {
 
     await user.click(screen.getByTestId('social-share-close'))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('copies the WhatsApp summary and shows Copiado! feedback', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    })
+
+    render(
+      <SocialShareModal
+        open
+        onClose={vi.fn()}
+        carA={dolphinMini}
+        carB={kwid}
+      />,
+    )
+
+    const button = screen.getByTestId('social-share-whatsapp-copy')
+    expect(button).toHaveTextContent('Copiar resumo (WhatsApp)')
+
+    await user.click(button)
+
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const copied = String(writeText.mock.calls[0]![0])
+    expect(copied).toContain(
+      '*BYD Dolphin Mini vs Renault Kwid* — Tamanho do Carro',
+    )
+    expect(copied).toContain('🔗 Veja lado a lado:')
+    expect(button).toHaveTextContent('Copiado!')
+  })
+
+  it('exposes an Abrir no WhatsApp link to wa.me with encoded text', () => {
+    render(
+      <SocialShareModal
+        open
+        onClose={vi.fn()}
+        carA={dolphinMini}
+        carB={kwid}
+      />,
+    )
+
+    const link = screen.getByTestId('social-share-whatsapp-open')
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link).toHaveAttribute('href')
+    const href = link.getAttribute('href') ?? ''
+    expect(href.startsWith('https://wa.me/?text=')).toBe(true)
+    expect(decodeURIComponent(href.slice('https://wa.me/?text='.length))).toContain(
+      'BYD Dolphin Mini vs Renault Kwid',
+    )
+  })
+
+  it('shows a collapsible WhatsApp message preview', () => {
+    render(
+      <SocialShareModal
+        open
+        onClose={vi.fn()}
+        carA={dolphinMini}
+        carB={kwid}
+      />,
+    )
+
+    expect(screen.getByTestId('social-share-whatsapp-preview')).toBeInTheDocument()
+    expect(screen.getByTestId('social-share-whatsapp-text')).toHaveTextContent(
+      /Largura \(c\/ retrovisores\)/,
+    )
   })
 })

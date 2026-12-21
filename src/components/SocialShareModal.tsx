@@ -1,4 +1,4 @@
-import { Download, Share2, X } from 'lucide-react'
+import { Check, Copy, Download, ExternalLink, Share2, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   carDisplayName,
@@ -9,6 +9,11 @@ import {
   type SocialShareFormat,
   type SocialShareTheme,
 } from '../lib/socialShareCard'
+import { buildShareableUrl } from '../lib/urlState'
+import {
+  buildWhatsAppShareUrl,
+  formatWhatsAppComparison,
+} from '../lib/whatsappSummary'
 
 export interface SocialShareModalProps {
   open: boolean
@@ -22,9 +27,29 @@ const FORMAT_OPTIONS: { id: SocialShareFormat; label: string }[] = [
   { id: 'stories', label: 'Stories (9:16)' },
 ]
 
+const COPIED_FEEDBACK_MS = 2000
+
+/** Prefer the live comparison URL; fall back to a canonical share link. */
+function resolveShareUrl(carA: CarSpec, carB: CarSpec): string {
+  if (typeof window !== 'undefined' && window.location?.href) {
+    return window.location.href
+  }
+  return buildShareableUrl(
+    {
+      car1Id: carA.id,
+      car2Id: carB.id,
+      view: 'side',
+      mode: 'side-by-side',
+    },
+    'https://codykoinabox.github.io',
+    '/tamanho-do-carro/',
+  )
+}
+
 /**
  * Modal to preview, download, and natively share a comparison PNG card
- * for WhatsApp groups (16:9) or Instagram Stories / Status (9:16).
+ * for WhatsApp groups (16:9) or Instagram Stories / Status (9:16),
+ * plus a 1-click WhatsApp text summary.
  */
 export function SocialShareModal({
   open,
@@ -34,11 +59,26 @@ export function SocialShareModal({
 }: SocialShareModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const whatsappPreviewId = useId()
   const [format, setFormat] = useState<SocialShareFormat>('landscape')
   const [theme, setTheme] = useState<SocialShareTheme>('dark')
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState<'download' | 'share' | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+  const copiedTimer = useRef<number | null>(null)
+
+  const shareUrl = resolveShareUrl(carA, carB)
+  const whatsappText = formatWhatsAppComparison(carA, carB, shareUrl)
+  const whatsappHref = buildWhatsAppShareUrl(whatsappText)
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimer.current !== null) {
+        window.clearTimeout(copiedTimer.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -58,6 +98,11 @@ export function SocialShareModal({
     const handleClose = () => {
       setFeedback(null)
       setBusy(null)
+      setCopied(false)
+      if (copiedTimer.current !== null) {
+        window.clearTimeout(copiedTimer.current)
+        copiedTimer.current = null
+      }
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev)
         return null
@@ -162,6 +207,24 @@ export function SocialShareModal({
     } finally {
       setBusy(null)
     }
+  }
+
+  async function handleCopyWhatsApp() {
+    try {
+      await navigator.clipboard.writeText(whatsappText)
+    } catch {
+      window.prompt('Copie o resumo para o WhatsApp:', whatsappText)
+      return
+    }
+
+    setCopied(true)
+    if (copiedTimer.current !== null) {
+      window.clearTimeout(copiedTimer.current)
+    }
+    copiedTimer.current = window.setTimeout(() => {
+      setCopied(false)
+      copiedTimer.current = null
+    }, COPIED_FEEDBACK_MS)
   }
 
   const title = `${carDisplayName(carA)} vs ${carDisplayName(carB)}`
@@ -307,6 +370,86 @@ export function SocialShareModal({
             <Share2 className="size-4" aria-hidden="true" />
             {busy === 'share' ? 'Compartilhando…' : 'Compartilhar'}
           </button>
+        </div>
+
+        <div
+          className="flex flex-col gap-3 border-t border-[var(--color-border)] pt-4"
+          data-testid="social-share-whatsapp"
+        >
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+              Resumo WhatsApp
+            </p>
+            <p className="mt-0.5 text-sm text-[var(--color-muted)]">
+              Copie o texto ou abra direto no WhatsApp.
+            </p>
+          </div>
+
+          <details
+            className="group rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]"
+            data-testid="social-share-whatsapp-preview"
+          >
+            <summary
+              className="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] [&::-webkit-details-marker]:hidden"
+              aria-controls={whatsappPreviewId}
+            >
+              <span className="inline-flex w-full items-center justify-between gap-2">
+                Prévia da mensagem
+                <span
+                  className="text-xs font-medium text-[var(--color-muted)] group-open:hidden"
+                  aria-hidden="true"
+                >
+                  Mostrar
+                </span>
+                <span
+                  className="hidden text-xs font-medium text-[var(--color-muted)] group-open:inline"
+                  aria-hidden="true"
+                >
+                  Ocultar
+                </span>
+              </span>
+            </summary>
+            <pre
+              id={whatsappPreviewId}
+              className="max-h-48 overflow-auto border-t border-[var(--color-border)] px-3 py-2 whitespace-pre-wrap font-mono text-xs leading-relaxed text-[var(--color-ink)]"
+              data-testid="social-share-whatsapp-text"
+            >
+              {whatsappText}
+            </pre>
+          </details>
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                void handleCopyWhatsApp()
+              }}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] sm:flex-none"
+              data-testid="social-share-whatsapp-copy"
+              aria-label="Copiar resumo para WhatsApp"
+            >
+              {copied ? (
+                <Check className="size-4" aria-hidden="true" />
+              ) : (
+                <Copy className="size-4" aria-hidden="true" />
+              )}
+              {copied ? 'Copiado!' : 'Copiar resumo (WhatsApp)'}
+            </button>
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] sm:flex-none"
+              data-testid="social-share-whatsapp-open"
+              aria-label="Abrir resumo no WhatsApp"
+            >
+              <ExternalLink className="size-4" aria-hidden="true" />
+              Abrir no WhatsApp
+            </a>
+          </div>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? 'Resumo copiado para a área de transferência.' : ''}
+          </span>
         </div>
 
         {feedback ? (
