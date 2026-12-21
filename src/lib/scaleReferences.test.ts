@@ -125,7 +125,11 @@ describe('scaleReferences', () => {
       for (const view of ['side', 'front', 'rear', 'top'] as const) {
         const path = getScaleReferencePath(reference, view)
         expect(path, `${id}/${view}`).not.toBeNull()
-        expect(path!.d.length).toBeGreaterThan(20)
+        const segments = typeof path!.d === 'string' ? [path!.d] : path!.d
+        expect(segments.length).toBeGreaterThan(0)
+        for (const segment of segments) {
+          expect(segment.length).toBeGreaterThan(20)
+        }
         expect(path!.viewBox.width).toBeGreaterThan(0)
         expect(path!.viewBox.height).toBeGreaterThan(0)
       }

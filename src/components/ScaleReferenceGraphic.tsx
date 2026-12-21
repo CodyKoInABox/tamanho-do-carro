@@ -79,12 +79,17 @@ export function ScaleReferenceGraphic({
             focusable="false"
             style={{ display: 'block', overflow: 'visible' }}
           >
-            <path
-              d={path.d}
-              fill="currentColor"
-              fillRule="evenodd"
-              opacity={0.55}
-            />
+            {(typeof path.d === 'string' ? [path.d] : path.d).map(
+              (segment, index) => (
+                <path
+                  key={index}
+                  d={segment}
+                  fill="currentColor"
+                  fillRule="evenodd"
+                  opacity={0.55}
+                />
+              ),
+            )}
           </svg>
         </div>
       </div>
