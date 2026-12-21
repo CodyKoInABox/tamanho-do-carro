@@ -24,6 +24,7 @@ import {
 } from '../lib/urlState'
 import type { CarModel } from '../types/car'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
+import { RoofClearanceCard } from './RoofClearanceCard'
 import { StreetManeuverCard } from './StreetManeuverCard'
 
 export interface GarageFitCheckerProps {
@@ -1006,6 +1007,7 @@ export function GarageFitChecker({
       </div>
     </section>
     <StreetManeuverCard car1={car1} car2={car2} className="mt-8" />
+    <RoofClearanceCard car1={car1} car2={car2} className="mt-8" />
     </>
   )
 }
