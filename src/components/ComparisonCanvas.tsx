@@ -9,6 +9,15 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  computeOverlayOffsetMm,
+  formatOverlayDeltaReadout,
+  MANUAL_OFFSET_MAX_MM,
+  MANUAL_OFFSET_MIN_MM,
+  MANUAL_OFFSET_STEP_MM,
+  overlayPlacementMm,
+  type OverlayAlignMode,
+} from '../lib/canvasAlignment'
+import {
   getCarGraphicSizePx,
   hasPhotoForView,
   type CarView,
@@ -25,6 +34,7 @@ import {
   formatAreaM2,
   formatCmLabel,
   formatDeltaBadge,
+  formatLinearMm,
 } from '../lib/format'
 import {
   DEFAULT_HUMAN_HEIGHT_MM,
@@ -40,7 +50,8 @@ import { SocialShareModal } from './SocialShareModal'
 import { WheelbaseClearanceOverlay } from './WheelbaseClearanceOverlay'
 
 export type ComparisonMode = 'overlay' | 'side-by-side'
-export type OverlayAlignment = 'rear' | 'center' | 'front'
+/** @deprecated Prefer `OverlayAlignMode` from `canvasAlignment`. */
+export type OverlayAlignment = OverlayAlignMode
 /** Auto uses cutout photos when available; Silhueta forces SVG profiles. */
 export type VisualDisplayMode = 'auto' | 'silhouette'
 
@@ -64,10 +75,11 @@ const MODE_OPTIONS: { id: ComparisonMode; label: string }[] = [
   { id: 'side-by-side', label: 'Lado a lado' },
 ]
 
-const ALIGN_OPTIONS: { id: OverlayAlignment; label: string }[] = [
+const ALIGN_OPTIONS: { id: OverlayAlignMode; label: string }[] = [
   { id: 'rear', label: 'Traseira' },
-  { id: 'center', label: 'Centro' },
   { id: 'front', label: 'Frente' },
+  { id: 'center', label: 'Centro' },
+  { id: 'front-axle', label: 'Eixo diant.' },
 ]
 
 export interface ComparisonCanvasProps {
@@ -343,13 +355,11 @@ function CalloutCard({
   )
 }
 
-function overlayOffsetPx(
-  alignment: OverlayAlignment,
+/** Width-only overlay for front/rear views (no length alignment). */
+function frontRearOverlayOffsetPx(
   carWidthPx: number,
   maxWidthPx: number,
 ): number {
-  if (alignment === 'front') return 0
-  if (alignment === 'rear') return maxWidthPx - carWidthPx
   return (maxWidthPx - carWidthPx) / 2
 }
 
@@ -449,7 +459,8 @@ export function ComparisonCanvas({
     if (controlledMode === undefined) setInternalMode(next)
   }
 
-  const [alignment, setAlignment] = useState<OverlayAlignment>('rear')
+  const [alignment, setAlignment] = useState<OverlayAlignMode>('rear')
+  const [manualOffsetMm, setManualOffsetMm] = useState(0)
   const [opacity, setOpacity] = useState(0.55)
   const [frontCar, setFrontCar] = useState<1 | 2>(2)
   const [showHuman, setShowHuman] = useState(false)
@@ -485,18 +496,49 @@ export function ComparisonCanvas({
   }, [])
 
   const paddingPx = 48
+  const horizontalAlignApplies =
+    mode === 'overlay' && (view === 'side' || view === 'top')
+
+  const alignResult = useMemo(() => {
+    if (!horizontalAlignApplies) return null
+    return computeOverlayOffsetMm(car1, car2, alignment, manualOffsetMm)
+  }, [horizontalAlignApplies, car1, car2, alignment, manualOffsetMm])
+
+  const placement = useMemo(() => {
+    if (!alignResult) return null
+    return overlayPlacementMm(
+      car1.dimensions.lengthMm,
+      car2.dimensions.lengthMm,
+      alignResult.offsetMm,
+    )
+  }, [alignResult, car1.dimensions.lengthMm, car2.dimensions.lengthMm])
+
+  const showAlignDeltaReadout =
+    horizontalAlignApplies &&
+    alignResult !== null &&
+    (alignment === 'center' ||
+      alignment === 'front-axle' ||
+      manualOffsetMm !== 0)
+
   const scale = useMemo(() => {
+    const usable = Math.max(stageWidth - paddingPx * 2, 0)
     if (view === 'side') {
+      if (horizontalAlignApplies && placement) {
+        return placement.spanMm > 0 ? usable / placement.spanMm : 0
+      }
       return pixelsPerMm([car1, car2], stageWidth, paddingPx)
     }
     if (view === 'top') {
-      // Top-down: longest car (and parking bay when shown) sets the scale.
+      // Top-down: overlay span (or longest car) and parking bay set the scale.
       const maxLengthMm = Math.max(
-        car1.dimensions.lengthMm,
-        car2.dimensions.lengthMm,
+        horizontalAlignApplies && placement
+          ? placement.spanMm
+          : Math.max(
+              car1.dimensions.lengthMm,
+              car2.dimensions.lengthMm,
+            ),
         showParkingSpot ? DEFAULT_BR_PARKING_SPOT.lengthMm : 0,
       )
-      const usable = Math.max(stageWidth - paddingPx * 2, 0)
       return maxLengthMm > 0 ? usable / maxLengthMm : 0
     }
     // Front/rear: scale so the widest (with mirrors) fits.
@@ -504,9 +546,16 @@ export function ComparisonCanvas({
       car1.dimensions.widthWithMirrorsMm ?? car1.dimensions.widthMm,
       car2.dimensions.widthWithMirrorsMm ?? car2.dimensions.widthMm,
     )
-    const usable = Math.max(stageWidth - paddingPx * 2, 0)
     return maxWidthMm > 0 ? usable / maxWidthMm : 0
-  }, [car1, car2, stageWidth, view, showParkingSpot])
+  }, [
+    car1,
+    car2,
+    stageWidth,
+    view,
+    showParkingSpot,
+    horizontalAlignApplies,
+    placement,
+  ])
 
   const size1 = getCarGraphicSizePx(car1, view, scale)
   const size2 = getCarGraphicSizePx(car2, view, scale)
@@ -534,7 +583,9 @@ export function ComparisonCanvas({
   )
   const showLateralOverlays = view === 'side' && showWheelbaseClearance
   const overlayStageWidthPx = Math.max(
-    maxWidthPx,
+    horizontalAlignApplies && placement
+      ? placement.spanMm * scale
+      : maxWidthPx,
     showParkingOverlay ? parkingWidthPx : 0,
   )
 
@@ -718,39 +769,94 @@ export function ComparisonCanvas({
         </div>
 
         {mode === 'overlay' && (
-          <div className="flex flex-wrap items-center gap-3">
-            <SegmentedControl
-              legend="Alinhamento"
-              name="alignment"
-              options={ALIGN_OPTIONS}
-              value={alignment}
-              onChange={setAlignment}
-            />
-            <label className="flex min-w-[10rem] flex-1 items-center gap-2 text-sm text-[var(--color-muted)] sm:max-w-xs">
-              <span className="shrink-0">Opacidade</span>
-              <input
-                type="range"
-                min={0.2}
-                max={1}
-                step={0.05}
-                value={opacity}
-                onChange={(event) => setOpacity(Number(event.target.value))}
-                aria-label="Opacidade do carro de fundo"
-                className="w-full accent-[var(--color-accent)]"
-              />
-              <span className="w-10 tabular-nums">
-                {Math.round(opacity * 100)}%
-              </span>
-            </label>
-            <button
-              type="button"
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
-              onClick={() => setFrontCar((current) => (current === 1 ? 2 : 1))}
-              aria-label={`Trazer Carro ${frontCar === 1 ? 2 : 1} para frente`}
-            >
-              <BringToFront className="size-4" aria-hidden="true" />
-              Carro {frontCar === 1 ? 2 : 1} na frente
-            </button>
+          <div className="flex flex-col gap-3">
+            {horizontalAlignApplies ? (
+              <div
+                className="flex flex-wrap items-center gap-3"
+                data-testid="overlay-align-toolbar"
+              >
+                <SegmentedControl
+                  legend="Alinhamento"
+                  name="alignment"
+                  options={ALIGN_OPTIONS}
+                  value={alignment}
+                  onChange={setAlignment}
+                />
+                <label className="flex min-w-[12rem] flex-1 items-center gap-2 text-sm text-[var(--color-muted)] sm:max-w-sm">
+                  <span className="shrink-0">Deslizar Carro B</span>
+                  <input
+                    type="range"
+                    min={MANUAL_OFFSET_MIN_MM}
+                    max={MANUAL_OFFSET_MAX_MM}
+                    step={MANUAL_OFFSET_STEP_MM}
+                    value={manualOffsetMm}
+                    onChange={(event) =>
+                      setManualOffsetMm(Number(event.target.value))
+                    }
+                    aria-label="Deslizar Carro B horizontalmente"
+                    aria-valuemin={MANUAL_OFFSET_MIN_MM}
+                    aria-valuemax={MANUAL_OFFSET_MAX_MM}
+                    aria-valuenow={manualOffsetMm}
+                    aria-valuetext={`${manualOffsetMm >= 0 ? '+' : ''}${formatLinearMm(manualOffsetMm, 'mm')}`}
+                    className="w-full accent-[var(--color-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-accent)]"
+                    data-testid="manual-offset-slider"
+                  />
+                  <span className="w-16 shrink-0 tabular-nums">
+                    {manualOffsetMm > 0 ? '+' : ''}
+                    {formatLinearMm(manualOffsetMm, 'mm')}
+                  </span>
+                </label>
+                {manualOffsetMm !== 0 ? (
+                  <button
+                    type="button"
+                    className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+                    onClick={() => setManualOffsetMm(0)}
+                    data-testid="reset-manual-offset"
+                  >
+                    Zerar
+                  </button>
+                ) : null}
+                {showAlignDeltaReadout && alignResult ? (
+                  <p
+                    className="text-xs font-medium tabular-nums text-[var(--color-muted)] sm:ml-auto"
+                    data-testid="overlay-delta-readout"
+                    aria-live="polite"
+                  >
+                    {formatOverlayDeltaReadout(
+                      alignResult.frontDeltaMm,
+                      alignResult.rearDeltaMm,
+                    )}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex min-w-[10rem] flex-1 items-center gap-2 text-sm text-[var(--color-muted)] sm:max-w-xs">
+                <span className="shrink-0">Opacidade</span>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={1}
+                  step={0.05}
+                  value={opacity}
+                  onChange={(event) => setOpacity(Number(event.target.value))}
+                  aria-label="Opacidade do carro de fundo"
+                  className="w-full accent-[var(--color-accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-accent)]"
+                />
+                <span className="w-10 tabular-nums">
+                  {Math.round(opacity * 100)}%
+                </span>
+              </label>
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+                onClick={() => setFrontCar((current) => (current === 1 ? 2 : 1))}
+                aria-label={`Trazer Carro ${frontCar === 1 ? 2 : 1} para frente`}
+              >
+                <BringToFront className="size-4" aria-hidden="true" />
+                Carro {frontCar === 1 ? 2 : 1} na frente
+              </button>
+            </div>
           </div>
         )}
 
@@ -760,7 +866,10 @@ export function ComparisonCanvas({
           data-testid="comparison-stage"
           data-mode={mode}
           data-view={view}
-          data-alignment={alignment}
+          data-alignment={horizontalAlignApplies ? alignment : undefined}
+          data-manual-offset={
+            horizontalAlignApplies ? String(manualOffsetMm) : undefined
+          }
           data-visual={preferSilhouette ? 'silhouette' : 'auto'}
           data-parking={showParkingOverlay ? 'true' : 'false'}
         >
@@ -850,11 +959,15 @@ export function ComparisonCanvas({
                 ) : null}
                 {carsInPaintOrder.map(({ car, index, color }) => {
                   const size = index === 1 ? size1 : size2
-                  const offset = overlayOffsetPx(
-                    alignment,
-                    size.widthPx,
-                    overlayStageWidthPx,
-                  )
+                  const offset =
+                    horizontalAlignApplies && placement
+                      ? (index === 1
+                          ? placement.leftAMm
+                          : placement.leftBMm) * scale
+                      : frontRearOverlayOffsetPx(
+                          size.widthPx,
+                          overlayStageWidthPx,
+                        )
                   const isFront = frontCar === index
                   const verticalOffset =
                     view === 'top'
