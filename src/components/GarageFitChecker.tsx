@@ -487,8 +487,20 @@ export function GarageFitChecker({
   const defaultPreset = BR_PARKING_PRESETS.find((p) => p.id === 'vaga-padrao')!
   const hydrated = initialGarage
 
+  const initialLengthMm = hydrated?.lengthMm ?? defaultPreset.lengthMm
+  const initialWidthMm = hydrated?.widthMm ?? defaultPreset.widthMm
+  const initialHeightMm = hydrated?.heightMm ?? defaultPreset.heightMm
+  const initialHeightEnabled = hydrated ? hydrated.heightMm !== null : true
+
+  const matchedPreset = BR_PARKING_PRESETS.find(
+    (p) =>
+      p.lengthMm === initialLengthMm &&
+      p.widthMm === initialWidthMm &&
+      (!initialHeightEnabled || p.heightMm === initialHeightMm),
+  )
+
   const [presetId, setPresetId] = useState<BrParkingPresetId | 'custom'>(
-    'custom',
+    () => matchedPreset?.id ?? (hydrated ? 'custom' : 'vaga-padrao'),
   )
   const [inputUnit, setInputUnit] = useState<InputUnit>('m')
   const [foldMirrors, setFoldMirrors] = useState(
@@ -501,38 +513,18 @@ export function GarageFitChecker({
   const copyTimer = useRef<number | null>(null)
 
   const [lengthInput, setLengthInput] = useState(() =>
-    mmToInputString(hydrated?.lengthMm ?? defaultPreset.lengthMm, 'm'),
+    mmToInputString(initialLengthMm, 'm'),
   )
   const [widthInput, setWidthInput] = useState(() =>
-    mmToInputString(hydrated?.widthMm ?? defaultPreset.widthMm, 'm'),
+    mmToInputString(initialWidthMm, 'm'),
   )
   const [heightInput, setHeightInput] = useState(() =>
     mmToInputString(
-      hydrated?.heightMm ?? defaultPreset.heightMm,
+      initialHeightMm ?? defaultPreset.heightMm,
       'm',
     ),
   )
-  const [heightEnabled, setHeightEnabled] = useState(
-    () => (hydrated ? hydrated.heightMm !== null : true),
-  )
-
-  // Match preset id after hydration when dimensions equal a known preset.
-  useEffect(() => {
-    const lengthMm =
-      parseDimensionInput(lengthInput, inputUnit) ?? defaultPreset.lengthMm
-    const widthMm =
-      parseDimensionInput(widthInput, inputUnit) ?? defaultPreset.widthMm
-    const heightMm = heightEnabled
-      ? (parseDimensionInput(heightInput, inputUnit) ?? defaultPreset.heightMm)
-      : undefined
-    const match = BR_PARKING_PRESETS.find(
-      (p) =>
-        p.lengthMm === lengthMm &&
-        p.widthMm === widthMm &&
-        (heightMm === undefined || p.heightMm === heightMm),
-    )
-    if (match) setPresetId(match.id)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- run once on mount
+  const [heightEnabled, setHeightEnabled] = useState(initialHeightEnabled)
 
   function applyPreset(id: BrParkingPresetId) {
     const preset = BR_PARKING_PRESETS.find((p) => p.id === id)!
