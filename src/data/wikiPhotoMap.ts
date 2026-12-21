@@ -239,6 +239,23 @@ export const WIKI_PHOTO_MAP: Readonly<Record<string, WikiPhotoRef>> = {
   'geely-ex2': { lang: 'en', title: 'Geely_EX2' },
   'gac-gs4': { lang: 'en', title: 'Trumpchi_GS4' },
   'kia-carnival': { lang: 'en', title: 'Kia_Carnival' },
+
+  // ─── Clássicos & esportivos BR (expansão) ─────────────────────────────
+  'vw-brasilia': { lang: 'pt', title: 'Volkswagen_Brasília' },
+  'vw-parati-g3': { lang: 'pt', title: 'Volkswagen_Parati' },
+  'chevrolet-kadett': { lang: 'pt', title: 'Chevrolet_Kadett' },
+  'chevrolet-d20': { lang: 'pt', title: 'Chevrolet_D-20' },
+  'ford-del-rey': { lang: 'pt', title: 'Ford_Del_Rey' },
+  'fiat-tempra': { lang: 'pt', title: 'Fiat_Tempra' },
+  'fiat-marea-weekend': { lang: 'pt', title: 'Fiat_Marea' },
+  'chevrolet-vectra-b': { lang: 'pt', title: 'Chevrolet_Vectra' },
+  'vw-golf-gti-mk8': { lang: 'en', title: 'Volkswagen_Golf_Mk8' },
+  'ford-mustang-gt-s650': { lang: 'en', title: 'Ford_Mustang_(seventh_generation)' },
+  'porsche-911-carrera-992': { lang: 'en', title: 'Porsche_911_(992)' },
+  'chevrolet-omega': { lang: 'pt', title: 'Chevrolet_Omega' },
+  'ford-corcel-ii': { lang: 'pt', title: 'Ford_Corcel' },
+  'vw-gol-gti': { lang: 'pt', title: 'Volkswagen_Gol' },
+  'alfa-romeo-2300': { lang: 'pt', title: 'Alfa_Romeo_2300' },
 }
 
 /** Lookup helper for a catalog car id. */

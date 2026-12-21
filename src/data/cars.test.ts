@@ -288,6 +288,21 @@ describe('Brazilian car catalog integrity', () => {
       'geely-ex2',
       'gac-gs4',
       'kia-carnival',
+      'vw-brasilia',
+      'vw-parati-g3',
+      'chevrolet-kadett',
+      'chevrolet-d20',
+      'ford-del-rey',
+      'fiat-tempra',
+      'fiat-marea-weekend',
+      'chevrolet-vectra-b',
+      'vw-golf-gti-mk8',
+      'ford-mustang-gt-s650',
+      'porsche-911-carrera-992',
+      'chevrolet-omega',
+      'ford-corcel-ii',
+      'vw-gol-gti',
+      'alfa-romeo-2300',
     ]
 
     for (const id of requiredIds) {
@@ -326,6 +341,48 @@ describe('Brazilian car catalog integrity', () => {
       expect(d.wheelbaseMm).toBeLessThan(d.lengthMm)
       expect(d.curbWeightKg).toBeGreaterThanOrEqual(700)
       expect(d.curbWeightKg).toBeLessThanOrEqual(3500)
+      if (d.turningCircleM !== undefined) {
+        expect(d.turningCircleM).toBeGreaterThanOrEqual(8)
+        expect(d.turningCircleM).toBeLessThanOrEqual(15)
+      }
+    }
+  })
+
+  it('keeps newly added BR classics and enthusiast models within dimension bounds', () => {
+    const classicIds = [
+      'vw-brasilia',
+      'vw-parati-g3',
+      'chevrolet-kadett',
+      'chevrolet-d20',
+      'ford-del-rey',
+      'fiat-tempra',
+      'fiat-marea-weekend',
+      'chevrolet-vectra-b',
+      'vw-golf-gti-mk8',
+      'ford-mustang-gt-s650',
+      'porsche-911-carrera-992',
+      'chevrolet-omega',
+      'ford-corcel-ii',
+      'vw-gol-gti',
+      'alfa-romeo-2300',
+    ]
+
+    for (const id of classicIds) {
+      const car = getCarById(id)
+      expect(car, `missing ${id}`).toBeDefined()
+      const d = car!.dimensions
+      expect(d.lengthMm).toBeGreaterThanOrEqual(3000)
+      expect(d.lengthMm).toBeLessThanOrEqual(6000)
+      expect(d.widthMm).toBeGreaterThanOrEqual(1400)
+      expect(d.widthMm).toBeLessThanOrEqual(2200)
+      expect(d.widthWithMirrorsMm).toBeGreaterThan(d.widthMm!)
+      expect(d.wheelbaseMm).toBeLessThan(d.lengthMm)
+      expect(d.curbWeightKg).toBeGreaterThanOrEqual(700)
+      expect(d.curbWeightKg).toBeLessThanOrEqual(3500)
+      if (d.trunkLiters !== undefined) {
+        expect(d.trunkLiters).toBeGreaterThan(0)
+        expect(d.trunkLiters).toBeLessThanOrEqual(1200)
+      }
       if (d.turningCircleM !== undefined) {
         expect(d.turningCircleM).toBeGreaterThanOrEqual(8)
         expect(d.turningCircleM).toBeLessThanOrEqual(15)
