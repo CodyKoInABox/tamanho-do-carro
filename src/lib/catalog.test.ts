@@ -57,7 +57,7 @@ describe('searchCars', () => {
     )
   })
 
-  it('sorts by name, length, width, height, and trunk', () => {
+  it('sorts by name, length, width, height, wheelbase, trunk, and weight', () => {
     const byName = searchCars(cars, { sortBy: 'name', sortDirection: 'asc' })
     expect(byName[0].brand <= byName[byName.length - 1].brand).toBe(true)
 
@@ -85,6 +85,14 @@ describe('searchCars', () => {
       byHeightDesc[1].dimensions.heightMm,
     )
 
+    const byWheelbaseDesc = searchCars(cars, {
+      sortBy: 'wheelbase',
+      sortDirection: 'desc',
+    })
+    expect(byWheelbaseDesc[0].dimensions.wheelbaseMm).toBeGreaterThanOrEqual(
+      byWheelbaseDesc[1].dimensions.wheelbaseMm,
+    )
+
     const byTrunkDesc = searchCars(cars, {
       sortBy: 'trunk',
       sortDirection: 'desc',
@@ -95,6 +103,17 @@ describe('searchCars', () => {
     )
     expect(withTrunk[0].dimensions.trunkLiters!).toBeGreaterThanOrEqual(
       withTrunk[1].dimensions.trunkLiters!,
+    )
+
+    const byWeightDesc = searchCars(cars, {
+      sortBy: 'weight',
+      sortDirection: 'desc',
+    })
+    const withWeight = byWeightDesc.filter(
+      (car) => car.dimensions.curbWeightKg !== undefined,
+    )
+    expect(withWeight[0].dimensions.curbWeightKg!).toBeGreaterThanOrEqual(
+      withWeight[1].dimensions.curbWeightKg!,
     )
   })
 

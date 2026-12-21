@@ -4,6 +4,10 @@ Compare o tamanho dos carros brasileiros visualmente.
 
 Aplicação web inspirada no [carsized.com](https://www.carsized.com), focada no mercado brasileiro: escolha modelos e veja comprimento, largura e altura lado a lado.
 
+## Catálogo
+
+O catálogo curado em `src/data/cars.ts` cobre **78 modelos** do mercado brasileiro (dimensões oficiais em mm), com destaque para chineses/EVs e SUVs/picapes populares — inclusive entradas ausentes ou raras no CarSized.
+
 ## Stack
 
 - Vite + React + TypeScript
@@ -19,6 +23,9 @@ Aplicação web inspirada no [carsized.com](https://www.carsized.com), focada no
 - [x] Seleção e overlay de modelos
 - [x] Compartilhamento de comparações
 - [x] Tabela de especificações e checagem de garagem
+- [x] Explorar catálogo (busca, filtros, ordenação e atalhos para comparar)
+- [ ] Tema claro/escuro e SEO
+- [ ] Deploy no GitHub Pages
 
 ## Desenvolvimento local
 

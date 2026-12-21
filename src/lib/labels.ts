@@ -25,7 +25,9 @@ export const SORT_OPTIONS: { id: CatalogSortKey; label: string }[] = [
   { id: 'length', label: 'Comprimento' },
   { id: 'width', label: 'Largura' },
   { id: 'height', label: 'Altura' },
+  { id: 'wheelbase', label: 'Entre-eixos' },
   { id: 'trunk', label: 'Porta-malas' },
+  { id: 'weight', label: 'Peso' },
 ]
 
 export const BODY_TYPE_OPTIONS = Object.entries(BODY_TYPE_LABELS).map(

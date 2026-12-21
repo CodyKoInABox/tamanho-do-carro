@@ -46,4 +46,32 @@ export const comparisonPresets: ComparisonPreset[] = [
       'Picape híbrida plug-in da BYD frente à Hilux, rainha das picapes no Brasil.',
     carIds: ['byd-shark', 'toyota-hilux'],
   },
+  {
+    id: 'ex30-vs-yuan-plus',
+    title: 'Volvo EX30 vs BYD Yuan Plus',
+    description:
+      'Dois SUVs elétricos compactos: o premium sueco contra o best-seller da BYD.',
+    carIds: ['volvo-ex30', 'byd-yuan-plus'],
+  },
+  {
+    id: 'tera-vs-pulse',
+    title: 'VW Tera vs Fiat Pulse',
+    description:
+      'Os SUVs compactos nacionais que disputam o coração do segmento de entrada.',
+    carIds: ['vw-tera', 'fiat-pulse'],
+  },
+  {
+    id: 'c10-vs-haval-h6',
+    title: 'Leapmotor C10 vs GWM Haval H6',
+    description:
+      'SUV médio elétrico da Leapmotor frente ao Haval H6, referência híbrida da GWM.',
+    carIds: ['leapmotor-c10', 'gwm-haval-h6'],
+  },
+  {
+    id: 'maverick-vs-rampage',
+    title: 'Ford Maverick vs RAM Rampage',
+    description:
+      'Picapes médias “lifestyle”: a Maverick híbrida contra a Rampage da RAM.',
+    carIds: ['ford-maverick', 'ram-rampage'],
+  },
 ]

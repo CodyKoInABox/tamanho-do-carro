@@ -23,7 +23,8 @@ const POWERTRAINS = new Set([
 
 describe('Brazilian car catalog integrity', () => {
   it('contains a curated set of Brazilian market models', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(40)
+    expect(cars.length).toBeGreaterThanOrEqual(75)
+    expect(cars.length).toBeLessThanOrEqual(90)
   })
 
   it('has unique slug ids', () => {
@@ -157,6 +158,34 @@ describe('Brazilian car catalog integrity', () => {
       'renault-kardian',
       'ford-ranger',
       'ram-rampage',
+      'byd-tan',
+      'byd-han',
+      'gwm-poer',
+      'leapmotor-c10',
+      'zeekr-x',
+      'volvo-ex30',
+      'geely-ex5',
+      'caoa-chery-icar',
+      'caoa-chery-arrizo-6',
+      'vw-tera',
+      'vw-taos',
+      'vw-amarok',
+      'toyota-yaris-cross',
+      'toyota-sw4',
+      'peugeot-208',
+      'peugeot-2008',
+      'citroen-c3',
+      'citroen-basalt',
+      'nissan-kicks',
+      'nissan-frontier',
+      'mitsubishi-triton',
+      'chevrolet-spin',
+      'fiat-titano',
+      'honda-zr-v',
+      'honda-civic-hibrido',
+      'renault-duster',
+      'ford-maverick',
+      'ford-territory',
     ]
 
     for (const id of requiredIds) {
