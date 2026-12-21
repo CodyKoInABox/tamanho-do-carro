@@ -196,6 +196,25 @@ describe('CatalogExplorer', () => {
     expect(onUseAsCar2).toHaveBeenCalledWith('vw-tera')
   })
 
+  it('opens the car detail sheet from Ver ficha', async () => {
+    const user = userEvent.setup()
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    await user.type(screen.getByTestId('catalog-search'), 'tera')
+    await user.click(screen.getByTestId('catalog-ver-ficha-vw-tera-table'))
+
+    const detail = screen.getByTestId('car-detail-modal')
+    expect(detail).toHaveAttribute('open')
+    expect(
+      within(detail).getByRole('heading', { name: 'Volkswagen Tera' }),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('car-detail-close'))
+    expect(screen.getByTestId('car-detail-modal')).not.toHaveAttribute('open')
+  })
+
   it('shows save-to-garage controls and toggles favorites', async () => {
     const user = userEvent.setup()
     const onToggleSaved = vi.fn()
