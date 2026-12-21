@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { getCarById } from '../data/cars'
 import {
+  BR_PARKING_PRESETS,
   checkGarageFit,
+  classifyGarageFit,
   compareDimensions,
   DEFAULT_BR_PARKING_SPOT,
   diffCm,
   diffMm,
   diffPercent,
   pixelsPerMm,
+  resolveGarageWidthMm,
 } from './dimensions'
 
 const dolphinMini = getCarById('byd-dolphin-mini')!
@@ -102,6 +105,7 @@ describe('checkGarageFit', () => {
       DEFAULT_BR_PARKING_SPOT.widthMm -
         (kwid.dimensions.widthWithMirrorsMm ?? kwid.dimensions.widthMm),
     )
+    expect(fit.widthClearancePerSideMm).toBe(fit.widthClearanceMm / 2)
   })
 
   it('detects when a large pickup exceeds a tight custom garage', () => {
@@ -128,5 +132,34 @@ describe('checkGarageFit', () => {
     expect(fit.heightClearanceMm).toBeNull()
     expect(fit.fitsHeight).toBe(true)
     expect(fit.fits).toBe(true)
+  })
+
+  it('can measure width without mirrors when requested', () => {
+    const withMirrors = checkGarageFit(dolphinMini, DEFAULT_BR_PARKING_SPOT, {
+      useMirrors: true,
+    })
+    const withoutMirrors = checkGarageFit(
+      dolphinMini,
+      DEFAULT_BR_PARKING_SPOT,
+      { useMirrors: false },
+    )
+    expect(resolveGarageWidthMm(dolphinMini, true)).toBe(
+      dolphinMini.dimensions.widthWithMirrorsMm,
+    )
+    expect(resolveGarageWidthMm(dolphinMini, false)).toBe(
+      dolphinMini.dimensions.widthMm,
+    )
+    expect(withoutMirrors.widthClearanceMm).toBeGreaterThan(
+      withMirrors.widthClearanceMm,
+    )
+  })
+
+  it('classifies compact pickups as nao-cabe and hatches as folga', () => {
+    const compact = BR_PARKING_PRESETS.find((p) => p.id === 'vaga-compacta')!
+    const pickup = checkGarageFit(hilux, compact)
+    const hatch = checkGarageFit(kwid, compact)
+
+    expect(classifyGarageFit(pickup)).toBe('nao-cabe')
+    expect(classifyGarageFit(hatch)).toBe('folga')
   })
 })
