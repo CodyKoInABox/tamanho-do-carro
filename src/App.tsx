@@ -14,6 +14,7 @@ import {
 } from './components/MultiCarLineup'
 import { PhotoCalibrationModal } from './components/PhotoCalibrationModal'
 import { ReferencePhotoStrip } from './components/ReferencePhotoStrip'
+import { SimilarCarsSection } from './components/SimilarCarsSection'
 import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
@@ -448,6 +449,12 @@ function App() {
                 />
                 <div className="mt-2 flex flex-col gap-8">
                   <SpecsTable car1={pair[0]} car2={pair[1]} />
+                  <SimilarCarsSection
+                    car1={pair[0]}
+                    car2={pair[1]}
+                    onCompareWithCar1={useAsCar1}
+                    onCompareWithCar2={useAsCar2}
+                  />
                   <GarageFitChecker car1={pair[0]} car2={pair[1]} />
                 </div>
               </>
