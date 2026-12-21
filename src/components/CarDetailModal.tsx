@@ -1,13 +1,19 @@
-import { ExternalLink, FileText, Star, X } from 'lucide-react'
+import { ExternalLink, FileText, GitCompareArrows, Star, X } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { cars } from '../data/cars'
 import { useCarReferencePhoto } from '../hooks/useCarReferencePhoto'
 import { footprintAreaM2 } from '../lib/carProfiles'
 import {
+  buildCarSnapshot,
+  type CatalogRank,
+  type GarageFitBadge,
+} from '../lib/carSnapshot'
+import {
   formatAreaM2,
   formatLinearMm,
   formatOptionalNumber,
 } from '../lib/format'
+import type { GarageFitStatus } from '../lib/garageFit'
 import {
   BODY_TYPE_LABELS,
   formatYearRange,
@@ -16,6 +22,15 @@ import {
 import { findSimilarCars } from '../lib/similarity'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
+
+const SNAPSHOT_STATUS_STYLES: Record<GarageFitStatus, string> = {
+  folga:
+    'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/30',
+  apertado:
+    'bg-amber-500/15 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/30',
+  'nao-cabe':
+    'bg-red-500/15 text-red-700 dark:text-red-300 ring-1 ring-red-500/30',
+}
 
 export interface CarDetailModalProps {
   open: boolean
@@ -127,6 +142,11 @@ export function CarDetailModal({
     return findSimilarCars(car, catalog, { limit: 3 })
   }, [car, catalog])
 
+  const snapshot = useMemo(() => {
+    if (!car) return null
+    return buildCarSnapshot(car, catalog)
+  }, [car, catalog])
+
   const carLabel = car ? `${car.brand} ${car.model}` : 'Carro'
   const footprint = car ? footprintAreaM2(car) : 0
   const cargo = car ? cargoLabel(car) : 'Porta-malas'
@@ -155,6 +175,13 @@ export function CarDetailModal({
     if (!car) return
     onUseAsCar1(car.id)
     onUseAsCar2(similarId)
+    dialogRef.current?.close()
+  }
+
+  function handleCompareClosestRival() {
+    if (!car || !snapshot?.closestRival) return
+    onUseAsCar1(car.id)
+    onUseAsCar2(snapshot.closestRival.id)
     dialogRef.current?.close()
   }
 
@@ -311,6 +338,15 @@ export function CarDetailModal({
               </dl>
             </section>
 
+            {snapshot ? (
+              <RaioXSnapshotCard
+                badges={snapshot.garageBadges}
+                ranks={snapshot.ranks}
+                closestRival={snapshot.closestRival}
+                onCompareRival={handleCompareClosestRival}
+              />
+            ) : null}
+
             <section
               className="border-t border-[var(--color-border)] px-4 py-4 sm:px-5"
               aria-labelledby="car-detail-similar-title"
@@ -455,6 +491,114 @@ function SpecCard({
         {value}
       </dd>
     </div>
+  )
+}
+
+function formatRank(rank: CatalogRank): string {
+  if (rank.rank === null) return '—'
+  return `Nº ${rank.rank.toLocaleString('pt-BR')} de ${rank.outOf.toLocaleString('pt-BR')}`
+}
+
+function RaioXSnapshotCard({
+  badges,
+  ranks,
+  closestRival,
+  onCompareRival,
+}: {
+  badges: GarageFitBadge[]
+  ranks: CatalogRank[]
+  closestRival: CarModel | null
+  onCompareRival: () => void
+}) {
+  const rivalName = closestRival
+    ? `${closestRival.brand} ${closestRival.model}`
+    : null
+
+  return (
+    <section
+      className="border-t border-[var(--color-border)] px-4 py-4 sm:px-5"
+      aria-labelledby="car-detail-raiox-title"
+      data-testid="car-detail-raiox"
+    >
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-3 sm:px-4">
+        <h2
+          id="car-detail-raiox-title"
+          className="font-display text-base font-semibold text-[var(--color-ink)]"
+        >
+          Raio-X de Garagem & Ranking
+        </h2>
+        <p className="mt-1 text-sm text-[var(--color-muted)]">
+          Veredito rápido nas vagas brasileiras e posição no catálogo.
+        </p>
+
+        <ul
+          className="mt-3 flex flex-col gap-2"
+          data-testid="car-detail-raiox-garage"
+        >
+          {badges.map((badge) => (
+            <li
+              key={badge.spot.id}
+              className="flex flex-wrap items-center justify-between gap-2"
+              data-testid={`car-detail-raiox-garage-${badge.spot.id}`}
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[var(--color-ink)]">
+                  {badge.spot.label}
+                </p>
+                <p className="text-xs text-[var(--color-muted)] tabular-nums">
+                  {badge.spot.sizeLabel}
+                </p>
+              </div>
+              <span
+                className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${SNAPSHOT_STATUS_STYLES[badge.status]}`}
+                data-testid={`car-detail-raiox-status-${badge.spot.id}`}
+                data-status={badge.status}
+              >
+                {badge.label}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <dl
+          className="mt-3 grid grid-cols-2 gap-2"
+          data-testid="car-detail-raiox-ranks"
+        >
+          {ranks.map((rank) => (
+            <div
+              key={rank.metric}
+              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2"
+              data-testid={`car-detail-raiox-rank-${rank.metric}`}
+            >
+              <dt className="text-[11px] font-medium tracking-wide text-[var(--color-muted)] uppercase">
+                {rank.label}
+              </dt>
+              <dd className="mt-0.5 text-sm font-semibold text-[var(--color-ink)] tabular-nums">
+                {formatRank(rank)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        {closestRival && rivalName ? (
+          <button
+            type="button"
+            onClick={onCompareRival}
+            className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-[var(--color-on-accent)] transition hover:opacity-90"
+            data-testid="car-detail-raiox-compare-rival"
+          >
+            <GitCompareArrows
+              className="size-3.5 shrink-0"
+              aria-hidden="true"
+              strokeWidth={2.25}
+            />
+            <span className="min-w-0 truncate">
+              Comparar com rival mais próximo ({rivalName})
+            </span>
+          </button>
+        ) : null}
+      </div>
+    </section>
   )
 }
 
