@@ -41,6 +41,17 @@ export interface CarVisualMeta {
   sideImageUrl?: string
   frontImageUrl?: string
   rearImageUrl?: string
+  /**
+   * When true, the side cutout photo is mirrored horizontally so the nose
+   * faces the shared left-facing convention used by SVG silhouettes.
+   */
+  flipSideHorizontal?: boolean
+  /** Credit line for the cutout photo (author / source name). */
+  photoAttribution?: string
+  /** SPDX or short license label (e.g. `CC-BY-4.0`, `CC0-1.0`). */
+  photoLicense?: string
+  /** Canonical URL of the original photo or license page. */
+  photoSourceUrl?: string
   /** Fraction of side length devoted to the hood / front overhang region (0–1). */
   hoodRatio: number
   /** Fraction of side length devoted to the cabin / greenhouse (0–1). */

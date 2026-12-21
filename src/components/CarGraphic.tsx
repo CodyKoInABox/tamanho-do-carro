@@ -1,4 +1,9 @@
-import { graphicSizeMm, type CarView } from '../lib/carGraphic'
+import { useState } from 'react'
+import {
+  graphicSizeMm,
+  imageUrlForView,
+  type CarView,
+} from '../lib/carGraphic'
 import type { BodyType, CarModel } from '../types/car'
 
 export type { CarView }
@@ -24,12 +29,6 @@ function shade(hex: string, amount: number): string {
   const g = Math.min(255, Math.max(0, ((num >> 8) & 0xff) + amount))
   const b = Math.min(255, Math.max(0, (num & 0xff) + amount))
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`
-}
-
-function imageUrlForView(car: CarModel, view: CarView): string | undefined {
-  if (view === 'side') return car.visual.sideImageUrl
-  if (view === 'front') return car.visual.frontImageUrl
-  return car.visual.rearImageUrl
 }
 
 function defaultTireDiameter(car: CarModel): number {
@@ -519,9 +518,59 @@ function OrthoSilhouette({
   )
 }
 
+function SilhouetteSvg({
+  car,
+  view,
+  fill,
+  widthMm,
+  heightMm,
+  widthPx,
+  heightPx,
+  opacity,
+  className,
+  aria,
+}: {
+  car: CarModel
+  view: CarView
+  fill: string
+  widthMm: number
+  heightMm: number
+  widthPx: number
+  heightPx: number
+  opacity: number
+  className?: string
+  aria: string
+}) {
+  return (
+    <svg
+      className={className}
+      width={widthPx}
+      height={heightPx}
+      viewBox={`0 0 ${widthMm} ${heightMm}`}
+      role="img"
+      aria-label={aria}
+      data-car-id={car.id}
+      data-view={view}
+      data-width-px={widthPx}
+      data-height-px={heightPx}
+      data-body-type={car.bodyType}
+      data-render-mode="silhouette"
+      style={{ display: 'block', opacity, overflow: 'visible' }}
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {view === 'side' ? (
+        <SideSilhouette car={car} color={fill} />
+      ) : (
+        <OrthoSilhouette car={car} view={view} color={fill} />
+      )}
+    </svg>
+  )
+}
+
 /**
- * True-to-scale car graphic: photo when available, otherwise a detailed
- * proportional SVG silhouette for the requested orthographic view.
+ * True-to-scale car graphic: transparent cutout photo aligned to the
+ * millimeter bounding box when available, otherwise a detailed proportional
+ * SVG silhouette. Broken/offline images fall back to the silhouette.
  */
 export function CarGraphic({
   car,
@@ -538,12 +587,18 @@ export function CarGraphic({
   const heightPx = heightMm * scale
   const photo = imageUrlForView(car, view)
   const aria = label ?? `${car.brand} ${car.model} — vista ${view}`
+  // Track the concrete URL that failed so a new/repair URL retries cleanly
+  // without resetting state inside an effect.
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState<string | null>(null)
+  const photoFailed = photo != null && failedPhotoUrl === photo
 
   if (widthPx <= 0 || heightPx <= 0) {
     return null
   }
 
-  if (photo) {
+  if (photo && !photoFailed) {
+    const flip =
+      view === 'side' && Boolean(car.visual.flipSideHorizontal)
     return (
       <img
         src={photo}
@@ -553,39 +608,34 @@ export function CarGraphic({
         data-view={view}
         data-width-px={widthPx}
         data-height-px={heightPx}
+        data-render-mode="photo"
+        data-flip={flip ? 'true' : 'false'}
+        onError={() => setFailedPhotoUrl(photo)}
         style={{
           width: widthPx,
           height: heightPx,
           opacity,
-          objectFit: 'contain',
-          objectPosition: 'bottom center',
+          objectFit: 'fill',
+          objectPosition: 'center bottom',
           display: 'block',
+          transform: flip ? 'scaleX(-1)' : undefined,
         }}
       />
     )
   }
 
   return (
-    <svg
+    <SilhouetteSvg
+      car={car}
+      view={view}
+      fill={fill}
+      widthMm={widthMm}
+      heightMm={heightMm}
+      widthPx={widthPx}
+      heightPx={heightPx}
+      opacity={opacity}
       className={className}
-      width={widthPx}
-      height={heightPx}
-      viewBox={`0 0 ${widthMm} ${heightMm}`}
-      role="img"
-      aria-label={aria}
-      data-car-id={car.id}
-      data-view={view}
-      data-width-px={widthPx}
-      data-height-px={heightPx}
-      data-body-type={car.bodyType}
-      style={{ display: 'block', opacity, overflow: 'visible' }}
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      {view === 'side' ? (
-        <SideSilhouette car={car} color={fill} />
-      ) : (
-        <OrthoSilhouette car={car} view={view} color={fill} />
-      )}
-    </svg>
+      aria={aria}
+    />
   )
 }

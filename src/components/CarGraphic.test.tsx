@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { getCarById } from '../data/cars'
 import { getCarGraphicSizePx } from '../lib/carGraphic'
@@ -82,6 +82,48 @@ describe('CarGraphic', () => {
     expect(img).not.toBeNull()
     expect(img).toHaveAttribute('src', 'https://example.com/kwid-side.png')
     expect(img).toHaveAttribute('data-view', 'side')
+    expect(img).toHaveAttribute('data-render-mode', 'photo')
+  })
+
+  it('resolves local cutout paths with BASE_URL and flips side photos', () => {
+    const carWithLocalPhoto = {
+      ...kwid,
+      visual: {
+        ...kwid.visual,
+        sideImageUrl: 'cars/renault-kwid/side.webp',
+        flipSideHorizontal: true,
+      },
+    }
+    const { container } = render(
+      <CarGraphic car={carWithLocalPhoto} view="side" scale={0.1} />,
+    )
+    const img = container.querySelector('img')
+    expect(img).not.toBeNull()
+    expect(img!.getAttribute('src')).toMatch(/\/cars\/renault-kwid\/side\.webp$/)
+    expect(img).toHaveAttribute('data-flip', 'true')
+    expect(img!.style.transform).toContain('scaleX(-1)')
+  })
+
+  it('falls back to the SVG silhouette when the photo fails to load', () => {
+    const carWithBrokenPhoto = {
+      ...kwid,
+      visual: {
+        ...kwid.visual,
+        sideImageUrl: 'https://example.com/missing-cutout.webp',
+      },
+    }
+    const { container } = render(
+      <CarGraphic car={carWithBrokenPhoto} view="side" scale={0.12} />,
+    )
+    const img = container.querySelector('img')
+    expect(img).not.toBeNull()
+    fireEvent.error(img!)
+
+    expect(container.querySelector('img')).toBeNull()
+    const svg = container.querySelector('svg')
+    expect(svg).not.toBeNull()
+    expect(svg).toHaveAttribute('data-render-mode', 'silhouette')
+    expect(svg).toHaveAttribute('data-car-id', 'renault-kwid')
   })
 
   it('tags pickup body type on the SVG for bed-aware silhouettes', () => {
