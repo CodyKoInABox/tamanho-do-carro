@@ -2,6 +2,7 @@ import {
   getWikiPhotoRef,
   type WikiPhotoRef,
 } from '../data/wikiPhotoMap'
+import { isCustomCarId } from './customCars'
 
 /** Resolved Wikimedia / Wikipedia reference photo for a catalog car. */
 export interface CarReferencePhoto {
@@ -90,6 +91,9 @@ function parseSummary(data: WikiSummaryPayload): CarReferencePhoto | null {
 export async function fetchCarReferencePhoto(
   carId: string,
 ): Promise<CarReferencePhoto | null> {
+  // User-defined cars have no Wikipedia mapping — skip the network call.
+  if (isCustomCarId(carId)) return null
+
   const ref = getWikiPhotoRef(carId)
   if (!ref) return null
 

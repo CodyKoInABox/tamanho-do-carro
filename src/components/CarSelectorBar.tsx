@@ -28,6 +28,10 @@ export interface CarSelectorBarProps {
   /** Optional controlled picker slot (1 = Carro A, 2 = Carro B). */
   pickerSlot?: 1 | 2 | null
   onPickerSlotChange?: (slot: 1 | 2 | null) => void
+  /** Combined catalog (custom + built-in) for the picker. */
+  catalog?: readonly CarModel[]
+  onPersistCustomCar?: (car: CarModel) => void
+  onDeleteCustomCar?: (carId: string) => void
   className?: string
 }
 
@@ -165,6 +169,9 @@ export function CarSelectorBar({
   localPhotoCarIds = [],
   pickerSlot: controlledPickerSlot,
   onPickerSlotChange,
+  catalog,
+  onPersistCustomCar,
+  onDeleteCustomCar,
   className,
 }: CarSelectorBarProps) {
   const [internalPickerSlot, setInternalPickerSlot] =
@@ -258,6 +265,9 @@ export function CarSelectorBar({
           title={pickingCar1 ? 'Escolher Carro 1' : 'Escolher Carro 2'}
           selectedId={pickingCar1 ? car1.id : car2.id}
           excludeId={pickingCar1 ? car2.id : car1.id}
+          catalog={catalog}
+          onPersistCustomCar={onPersistCustomCar}
+          onDeleteCustomCar={onDeleteCustomCar}
           onClose={() => setPickerSlot(null)}
           onSelect={(carId) => {
             if (pickingCar1) onChangeCar1(carId)

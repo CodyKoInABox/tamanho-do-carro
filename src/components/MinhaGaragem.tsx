@@ -11,6 +11,8 @@ export interface MinhaGaragemProps {
   onRemoveSaved: (carId: string) => void
   onRestoreComparison: (pair: RecentComparison) => void
   onClearRecent: () => void
+  /** Resolve ids including custom cars (defaults to built-in catalog). */
+  resolveCar?: (id: string) => CarModel | undefined
   className?: string
 }
 
@@ -29,16 +31,17 @@ export function MinhaGaragem({
   onRemoveSaved,
   onRestoreComparison,
   onClearRecent,
+  resolveCar = getCarById,
   className,
 }: MinhaGaragemProps) {
   const savedCars = savedCarIds
-    .map((id) => getCarById(id))
+    .map((id) => resolveCar(id))
     .filter((car): car is CarModel => Boolean(car))
 
   const recentPairs = recentComparisons
     .map((pair) => {
-      const car1 = getCarById(pair.car1Id)
-      const car2 = getCarById(pair.car2Id)
+      const car1 = resolveCar(pair.car1Id)
+      const car2 = resolveCar(pair.car2Id)
       if (!car1 || !car2) return null
       return { pair, car1, car2 }
     })

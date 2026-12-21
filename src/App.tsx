@@ -18,8 +18,8 @@ import { ReferencePhotoStrip } from './components/ReferencePhotoStrip'
 import { SimilarCarsSection } from './components/SimilarCarsSection'
 import { SpecsTable } from './components/SpecsTable'
 import { TrunkAndAgilityCard } from './components/TrunkAndAgilityCard'
-import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
+import { useCustomCars } from './hooks/useCustomCars'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import type { CarView } from './lib/carGraphic'
 import {
@@ -54,9 +54,13 @@ import type { CarModel } from './types/car'
 
 type AppMode = 'compare' | 'lineup' | 'explore'
 
-function resolvePair(car1Id: string, car2Id: string): [CarModel, CarModel] | null {
-  const a = getCarById(car1Id)
-  const b = getCarById(car2Id)
+function resolvePair(
+  car1Id: string,
+  car2Id: string,
+  resolveCar: (id: string) => CarModel | undefined,
+): [CarModel, CarModel] | null {
+  const a = resolveCar(car1Id)
+  const b = resolveCar(car2Id)
   if (!a || !b) return null
   return [a, b]
 }
@@ -105,8 +109,10 @@ function App() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [pickerSlot, setPickerSlot] = useState<1 | 2 | null>(null)
 
+  const { allCars, upsertCar, deleteCustomCar, getById } = useCustomCars()
+
   const pair = useMemo(() => {
-    const resolved = resolvePair(car1Id, car2Id)
+    const resolved = resolvePair(car1Id, car2Id, getById)
     if (!resolved) return null
     return [
       mergeCarWithCustomPhotos(resolved[0]),
@@ -114,7 +120,7 @@ function App() {
     ] as [CarModel, CarModel]
     // customPhotoRevision forces re-merge after local photo apply/remove.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- revision bump
-  }, [car1Id, car2Id, customPhotoRevision])
+  }, [car1Id, car2Id, customPhotoRevision, getById])
 
   const localPhotoCarIds = useMemo(() => {
     const ids: string[] = []
@@ -139,10 +145,29 @@ function App() {
     if (!calibrateCarId) return null
     const fromPair = pair?.find((car) => car.id === calibrateCarId)
     if (fromPair) return fromPair
-    const catalog = getCarById(calibrateCarId)
-    return catalog ? mergeCarWithCustomPhotos(catalog) : null
+    const fromCatalog = getById(calibrateCarId)
+    return fromCatalog ? mergeCarWithCustomPhotos(fromCatalog) : null
     // eslint-disable-next-line react-hooks/exhaustive-deps -- revision bump
-  }, [calibrateCarId, pair, customPhotoRevision])
+  }, [calibrateCarId, pair, customPhotoRevision, getById])
+
+  function handlePersistCustomCar(car: CarModel) {
+    upsertCar(car)
+  }
+
+  function handleDeleteCustomCar(carId: string) {
+    deleteCustomCar(carId)
+    if (car1Id === carId || car2Id === carId) {
+      const fallback = allCars.find((car) => car.id !== carId)
+      if (car1Id === carId && fallback) setCar1Id(fallback.id)
+      if (car2Id === carId && fallback) {
+        const other =
+          allCars.find((car) => car.id !== carId && car.id !== fallback.id) ??
+          fallback
+        setCar2Id(other.id)
+      }
+    }
+    setLineupCarIds((ids) => ids.filter((id) => id !== carId))
+  }
 
   const activePresetId = matchingPresetId(car1Id, car2Id)
   const activePreset = comparisonPresets.find((p) => p.id === activePresetId)
@@ -173,7 +198,7 @@ function App() {
   ])
 
   function rememberComparison(next1: string, next2: string) {
-    if (!getCarById(next1) || !getCarById(next2) || next1 === next2) return
+    if (!getById(next1) || !getById(next2) || next1 === next2) return
     setRecentComparisons(recordRecentComparison(next1, next2))
   }
 
@@ -424,6 +449,7 @@ function App() {
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-10 sm:px-8 sm:py-14">
         {appMode === 'explore' ? (
           <CatalogExplorer
+            catalog={allCars}
             onUseAsCar1={useAsCar1}
             onUseAsCar2={useAsCar2}
             savedCarIds={savedCarIds}
@@ -442,6 +468,10 @@ function App() {
               onCompareFirstTwo={compareLineupFirstTwo}
               customPhotoRevision={customPhotoRevision}
               onCustomPhotosChange={bumpCustomPhotos}
+              catalog={allCars}
+              resolveCar={getById}
+              onPersistCustomCar={handlePersistCustomCar}
+              onDeleteCustomCar={handleDeleteCustomCar}
             />
           </div>
         ) : (
@@ -514,6 +544,9 @@ function App() {
                   localPhotoCarIds={localPhotoCarIds}
                   pickerSlot={pickerSlot}
                   onPickerSlotChange={setPickerSlot}
+                  catalog={allCars}
+                  onPersistCustomCar={handlePersistCustomCar}
+                  onDeleteCustomCar={handleDeleteCustomCar}
                 />
                 <MinhaGaragem
                   savedCarIds={savedCarIds}
@@ -523,6 +556,7 @@ function App() {
                   onRemoveSaved={handleRemoveSaved}
                   onRestoreComparison={handleRestoreComparison}
                   onClearRecent={handleClearRecent}
+                  resolveCar={getById}
                 />
                 <ComparisonCanvas
                   car1={pair[0]}
@@ -543,6 +577,7 @@ function App() {
                   <SimilarCarsSection
                     car1={pair[0]}
                     car2={pair[1]}
+                    catalog={allCars}
                     onCompareWithCar1={useAsCar1}
                     onCompareWithCar2={useAsCar2}
                   />

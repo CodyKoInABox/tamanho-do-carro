@@ -107,6 +107,8 @@ export interface CatalogExplorerProps {
   onUseAsCar2: (carId: string) => void
   savedCarIds?: string[]
   onToggleSaved?: (carId: string) => void
+  /** Combined catalog (custom + built-in). Defaults to built-in `cars`. */
+  catalog?: readonly CarModel[]
 }
 
 /**
@@ -118,6 +120,7 @@ export function CatalogExplorer({
   onUseAsCar2,
   savedCarIds = [],
   onToggleSaved,
+  catalog = cars,
 }: CatalogExplorerProps) {
   const [query, setQuery] = useState('')
   const [brand, setBrand] = useState('')
@@ -136,17 +139,17 @@ export function CatalogExplorer({
     DimensionPresetId | null
   >(null)
 
-  const brands = useMemo(() => listBrands(cars), [])
+  const brands = useMemo(() => listBrands(catalog), [catalog])
 
   const stats = useMemo(() => {
-    const brandCount = listBrands(cars).length
-    const missingCount = cars.filter((car) => car.missingOnCarsized).length
+    const brandCount = listBrands(catalog).length
+    const missingCount = catalog.filter((car) => car.missingOnCarsized).length
     return {
-      total: cars.length,
+      total: catalog.length,
       brands: brandCount,
       missing: missingCount,
     }
-  }, [])
+  }, [catalog])
 
   const dimensionCaps = useMemo<MaxDimensionCaps>(() => {
     const minTrunk = parsePositiveNumber(minTrunkInput)
@@ -171,7 +174,7 @@ export function CatalogExplorer({
     dimensionCaps.minTrunkLiters !== undefined
 
   const results = useMemo(() => {
-    const searched = searchCars(cars, {
+    const searched = searchCars(catalog, {
       query,
       filters: {
         brand: brand || undefined,
@@ -186,6 +189,7 @@ export function CatalogExplorer({
       ? filterByMaxDimensions(searched, dimensionCaps)
       : searched
   }, [
+    catalog,
     query,
     brand,
     bodyType,

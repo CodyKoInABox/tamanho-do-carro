@@ -1,4 +1,4 @@
-import { getCarById } from '../data/cars'
+import { resolveCarById } from './customCars'
 
 /** localStorage key for saved / favorite car IDs ("Minha Garagem"). */
 export const SAVED_CARS_STORAGE_KEY = 'tdc-garage-saved'
@@ -47,7 +47,7 @@ function removeRaw(key: string): void {
 }
 
 function isValidCarId(id: unknown): id is string {
-  return typeof id === 'string' && Boolean(getCarById(id))
+  return typeof id === 'string' && Boolean(resolveCarById(id))
 }
 
 function filterValidCarIds(ids: unknown[]): string[] {
