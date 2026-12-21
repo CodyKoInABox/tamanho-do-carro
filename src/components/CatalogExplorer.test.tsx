@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cars } from '../data/cars'
 import { listBrands } from '../lib/catalog'
+import { filterByMaxDimensions } from '../lib/similarity'
 import * as wikiPhoto from '../lib/wikiPhoto'
 import { CatalogExplorer } from './CatalogExplorer'
 
@@ -113,6 +114,74 @@ describe('CatalogExplorer', () => {
 
     await user.click(saveBtn)
     expect(onToggleSaved).toHaveBeenCalledWith('vw-tera')
+  })
+
+  it('filters by max dimensions and trunk with presets + reset', async () => {
+    const user = userEvent.setup()
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    await user.click(screen.getByTestId('catalog-dimension-toggle'))
+    expect(screen.getByTestId('catalog-dimension-panel')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('catalog-dim-preset-vaga-apertada'))
+    const tightExpected = filterByMaxDimensions(cars, { maxLengthMm: 4300 })
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(tightExpected.length),
+    )
+    expect(screen.getByTestId('catalog-filter-max-length')).toHaveValue('4,30')
+
+    const rows = screen.getAllByTestId(/catalog-row-/)
+    for (const row of rows) {
+      const id = row.getAttribute('data-testid')!.replace('catalog-row-', '')
+      const car = cars.find((item) => item.id === id)!
+      expect(car.dimensions.lengthMm).toBeLessThanOrEqual(4300)
+    }
+
+    await user.clear(screen.getByTestId('catalog-filter-max-length'))
+    await user.type(screen.getByTestId('catalog-filter-max-length'), '4,50')
+    await user.type(screen.getByTestId('catalog-filter-min-trunk'), '450')
+
+    const combinedExpected = filterByMaxDimensions(cars, {
+      maxLengthMm: 4500,
+      minTrunkLiters: 450,
+    })
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(combinedExpected.length),
+    )
+    expect(screen.getByTestId('catalog-dimension-match-hint')).toHaveTextContent(
+      /cabem nessas medidas|cabe nessas medidas/,
+    )
+
+    await user.click(screen.getByTestId('catalog-clear-dimensions'))
+    expect(screen.getByTestId('catalog-filter-max-length')).toHaveValue('')
+    expect(screen.getByTestId('catalog-filter-min-trunk')).toHaveValue('')
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(cars.length),
+    )
+  })
+
+  it('keeps brand filters when applying dimension caps', async () => {
+    const user = userEvent.setup()
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    await user.selectOptions(screen.getByTestId('catalog-filter-brand'), 'BYD')
+    await user.click(screen.getByTestId('catalog-dimension-toggle'))
+    await user.click(screen.getByTestId('catalog-dim-preset-compacto'))
+
+    const bydCars = cars.filter((car) => car.brand === 'BYD')
+    const expected = filterByMaxDimensions(bydCars, { maxLengthMm: 4500 })
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(expected.length),
+    )
+
+    const rows = screen.getAllByTestId(/catalog-row-/)
+    for (const row of rows) {
+      expect(within(row).getByText(/BYD/)).toBeInTheDocument()
+    }
   })
 
   it('lazy-loads a Wikimedia thumbnail once the card enters the viewport', async () => {

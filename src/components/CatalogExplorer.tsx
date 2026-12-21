@@ -1,4 +1,4 @@
-import { ArrowDownAZ, Search } from 'lucide-react'
+import { ArrowDownAZ, ChevronDown, Ruler, Search } from 'lucide-react'
 import {
   useEffect,
   useMemo,
@@ -13,7 +13,12 @@ import {
   searchCars,
   type CatalogSortKey,
 } from '../lib/catalog'
-import { formatLinearMm, formatOptionalNumber } from '../lib/format'
+import {
+  formatLinearMm,
+  formatOptionalNumber,
+  mmToUnit,
+  type LinearUnit,
+} from '../lib/format'
 import {
   BODY_TYPE_LABELS,
   BODY_TYPE_OPTIONS,
@@ -22,9 +27,80 @@ import {
   POWERTRAIN_OPTIONS,
   SORT_OPTIONS,
 } from '../lib/labels'
+import {
+  filterByMaxDimensions,
+  type MaxDimensionCaps,
+} from '../lib/similarity'
 import type { BodyType, CarModel, Powertrain } from '../types/car'
 import { CarGraphic } from './CarGraphic'
 import { SaveCarButton } from './SaveCarButton'
+
+type LengthInputUnit = Extract<LinearUnit, 'cm' | 'm'>
+
+type DimensionPresetId =
+  | 'vaga-apertada'
+  | 'compacto'
+  | 'porta-malas-450'
+
+const DIMENSION_PRESETS: {
+  id: DimensionPresetId
+  label: string
+  caps: MaxDimensionCaps
+}[] = [
+  {
+    id: 'vaga-apertada',
+    label: 'Vaga apertada ≤ 4,30 m',
+    caps: { maxLengthMm: 4300 },
+  },
+  {
+    id: 'compacto',
+    label: 'Compacto ≤ 4,50 m',
+    caps: { maxLengthMm: 4500 },
+  },
+  {
+    id: 'porta-malas-450',
+    label: 'Porta-malas ≥ 450 L',
+    caps: { minTrunkLiters: 450 },
+  },
+]
+
+function parsePositiveNumber(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.')
+  if (!normalized) return null
+  const value = Number(normalized)
+  if (!Number.isFinite(value) || value <= 0) return null
+  return value
+}
+
+function parseLengthToMm(raw: string, unit: LengthInputUnit): number | undefined {
+  const value = parsePositiveNumber(raw)
+  if (value === null) return undefined
+  return unit === 'm' ? Math.round(value * 1000) : Math.round(value * 10)
+}
+
+function parseCmToMm(raw: string): number | undefined {
+  const value = parsePositiveNumber(raw)
+  if (value === null) return undefined
+  return Math.round(value * 10)
+}
+
+function mmToLengthInput(mm: number, unit: LengthInputUnit): string {
+  const value = mmToUnit(mm, unit)
+  return value.toLocaleString('pt-BR', {
+    minimumFractionDigits: unit === 'm' ? 2 : 0,
+    maximumFractionDigits: unit === 'm' ? 2 : 0,
+    useGrouping: false,
+  })
+}
+
+function mmToCmInput(mm: number): string {
+  const value = mmToUnit(mm, 'cm')
+  return value.toLocaleString('pt-BR', {
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 1,
+    maximumFractionDigits: 1,
+    useGrouping: false,
+  })
+}
 
 export interface CatalogExplorerProps {
   onUseAsCar1: (carId: string) => void
@@ -50,6 +126,15 @@ export function CatalogExplorer({
   const [missingOnly, setMissingOnly] = useState(false)
   const [sortBy, setSortBy] = useState<CatalogSortKey>('name')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
+  const [dimensionsOpen, setDimensionsOpen] = useState(false)
+  const [lengthUnit, setLengthUnit] = useState<LengthInputUnit>('m')
+  const [maxLengthInput, setMaxLengthInput] = useState('')
+  const [maxWidthInput, setMaxWidthInput] = useState('')
+  const [maxHeightInput, setMaxHeightInput] = useState('')
+  const [minTrunkInput, setMinTrunkInput] = useState('')
+  const [activeDimPreset, setActiveDimPreset] = useState<
+    DimensionPresetId | null
+  >(null)
 
   const brands = useMemo(() => listBrands(cars), [])
 
@@ -63,8 +148,30 @@ export function CatalogExplorer({
     }
   }, [])
 
+  const dimensionCaps = useMemo<MaxDimensionCaps>(() => {
+    const minTrunk = parsePositiveNumber(minTrunkInput)
+    return {
+      maxLengthMm: parseLengthToMm(maxLengthInput, lengthUnit),
+      maxWidthMm: parseCmToMm(maxWidthInput),
+      maxHeightMm: parseCmToMm(maxHeightInput),
+      minTrunkLiters: minTrunk === null ? undefined : Math.round(minTrunk),
+    }
+  }, [
+    maxLengthInput,
+    maxWidthInput,
+    maxHeightInput,
+    minTrunkInput,
+    lengthUnit,
+  ])
+
+  const hasDimensionFilters =
+    dimensionCaps.maxLengthMm !== undefined ||
+    dimensionCaps.maxWidthMm !== undefined ||
+    dimensionCaps.maxHeightMm !== undefined ||
+    dimensionCaps.minTrunkLiters !== undefined
+
   const results = useMemo(() => {
-    return searchCars(cars, {
+    const searched = searchCars(cars, {
       query,
       filters: {
         brand: brand || undefined,
@@ -75,7 +182,20 @@ export function CatalogExplorer({
       sortBy,
       sortDirection,
     })
-  }, [query, brand, bodyType, powertrain, missingOnly, sortBy, sortDirection])
+    return hasDimensionFilters
+      ? filterByMaxDimensions(searched, dimensionCaps)
+      : searched
+  }, [
+    query,
+    brand,
+    bodyType,
+    powertrain,
+    missingOnly,
+    sortBy,
+    sortDirection,
+    dimensionCaps,
+    hasDimensionFilters,
+  ])
 
   const hasActiveFilters =
     Boolean(query.trim()) ||
@@ -83,8 +203,17 @@ export function CatalogExplorer({
     Boolean(bodyType) ||
     Boolean(powertrain) ||
     missingOnly ||
+    hasDimensionFilters ||
     sortBy !== 'name' ||
     sortDirection !== 'asc'
+
+  function clearDimensionFilters() {
+    setMaxLengthInput('')
+    setMaxWidthInput('')
+    setMaxHeightInput('')
+    setMinTrunkInput('')
+    setActiveDimPreset(null)
+  }
 
   function clearFilters() {
     setQuery('')
@@ -94,6 +223,43 @@ export function CatalogExplorer({
     setMissingOnly(false)
     setSortBy('name')
     setSortDirection('asc')
+    clearDimensionFilters()
+  }
+
+  function applyDimensionPreset(id: DimensionPresetId) {
+    const preset = DIMENSION_PRESETS.find((item) => item.id === id)
+    if (!preset) return
+    setDimensionsOpen(true)
+    setActiveDimPreset(id)
+    setMaxLengthInput(
+      preset.caps.maxLengthMm !== undefined
+        ? mmToLengthInput(preset.caps.maxLengthMm, lengthUnit)
+        : '',
+    )
+    setMaxWidthInput(
+      preset.caps.maxWidthMm !== undefined
+        ? mmToCmInput(preset.caps.maxWidthMm)
+        : '',
+    )
+    setMaxHeightInput(
+      preset.caps.maxHeightMm !== undefined
+        ? mmToCmInput(preset.caps.maxHeightMm)
+        : '',
+    )
+    setMinTrunkInput(
+      preset.caps.minTrunkLiters !== undefined
+        ? String(preset.caps.minTrunkLiters)
+        : '',
+    )
+  }
+
+  function switchLengthUnit(next: LengthInputUnit) {
+    if (next === lengthUnit) return
+    const lengthMm = parseLengthToMm(maxLengthInput, lengthUnit)
+    setLengthUnit(next)
+    if (lengthMm !== undefined) {
+      setMaxLengthInput(mmToLengthInput(lengthMm, next))
+    }
   }
 
   function toggleSort(next: CatalogSortKey) {
@@ -257,6 +423,189 @@ export function CatalogExplorer({
               </button>
             )}
           </div>
+        </div>
+
+        <div
+          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]"
+          data-testid="catalog-dimension-filters"
+        >
+          <button
+            type="button"
+            onClick={() => setDimensionsOpen((open) => !open)}
+            aria-expanded={dimensionsOpen}
+            className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left"
+            data-testid="catalog-dimension-toggle"
+          >
+            <span className="inline-flex min-w-0 items-center gap-2 text-sm font-semibold text-[var(--color-ink)]">
+              <Ruler
+                className="size-4 shrink-0 text-[var(--color-accent)]"
+                aria-hidden="true"
+              />
+              <span className="min-w-0">
+                Filtrar por dimensões (cabe na minha vaga)
+                {hasDimensionFilters ? (
+                  <span className="mt-0.5 block text-xs font-medium text-[var(--color-muted)]">
+                    Filtros de vaga ativos
+                  </span>
+                ) : null}
+              </span>
+            </span>
+            <ChevronDown
+              className={`size-4 shrink-0 text-[var(--color-muted)] transition ${
+                dimensionsOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {dimensionsOpen ? (
+            <div
+              className="flex flex-col gap-3 border-t border-[var(--color-border)] px-3.5 py-3"
+              data-testid="catalog-dimension-panel"
+            >
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-label="Presets de dimensões"
+              >
+                {DIMENSION_PRESETS.map((preset) => {
+                  const active = activeDimPreset === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => applyDimensionPreset(preset.id)}
+                      data-testid={`catalog-dim-preset-${preset.id}`}
+                      className={
+                        active
+                          ? 'rounded-full bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--color-on-accent)]'
+                          : 'rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]'
+                      }
+                    >
+                      {preset.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="flex flex-col gap-1 text-xs font-medium text-[var(--color-muted)]">
+                  <span className="inline-flex items-center justify-between gap-2">
+                    Comp. máx.
+                    <span
+                      className="inline-flex gap-0.5 rounded-md border border-[var(--color-border)] p-0.5"
+                      data-testid="catalog-length-unit-toggle"
+                    >
+                      {(['m', 'cm'] as const).map((unit) => {
+                        const active = lengthUnit === unit
+                        return (
+                          <button
+                            key={unit}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => switchLengthUnit(unit)}
+                            className={
+                              active
+                                ? 'rounded px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-on-accent)] bg-[var(--color-accent)]'
+                                : 'rounded px-1.5 py-0.5 text-[10px] font-medium text-[var(--color-muted)]'
+                            }
+                          >
+                            {unit}
+                          </button>
+                        )
+                      })}
+                    </span>
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={maxLengthInput}
+                    onChange={(event) => {
+                      setMaxLengthInput(event.target.value)
+                      setActiveDimPreset(null)
+                    }}
+                    placeholder={lengthUnit === 'm' ? 'ex. 4,30' : 'ex. 430'}
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)]"
+                    data-testid="catalog-filter-max-length"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs font-medium text-[var(--color-muted)]">
+                  Larg. máx. (cm)
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={maxWidthInput}
+                    onChange={(event) => {
+                      setMaxWidthInput(event.target.value)
+                      setActiveDimPreset(null)
+                    }}
+                    placeholder="ex. 180"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)]"
+                    data-testid="catalog-filter-max-width"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs font-medium text-[var(--color-muted)]">
+                  Alt. máx. (cm)
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={maxHeightInput}
+                    onChange={(event) => {
+                      setMaxHeightInput(event.target.value)
+                      setActiveDimPreset(null)
+                    }}
+                    placeholder="ex. 160"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)]"
+                    data-testid="catalog-filter-max-height"
+                  />
+                </label>
+
+                <label className="flex flex-col gap-1 text-xs font-medium text-[var(--color-muted)]">
+                  Porta-malas mín. (L)
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={minTrunkInput}
+                    onChange={(event) => {
+                      setMinTrunkInput(event.target.value)
+                      setActiveDimPreset(null)
+                    }}
+                    placeholder="ex. 450"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)]"
+                    data-testid="catalog-filter-min-trunk"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p
+                  className="text-xs text-[var(--color-muted)]"
+                  data-testid="catalog-dimension-match-hint"
+                >
+                  {hasDimensionFilters
+                    ? `${results.length} ${
+                        results.length === 1
+                          ? 'modelo cabe nessas medidas'
+                          : 'modelos cabem nessas medidas'
+                      }`
+                    : 'Informe limites para ver o que cabe na sua vaga.'}
+                </p>
+                {hasDimensionFilters ? (
+                  <button
+                    type="button"
+                    onClick={clearDimensionFilters}
+                    className="text-sm font-semibold text-[var(--color-accent)] hover:underline"
+                    data-testid="catalog-clear-dimensions"
+                  >
+                    Limpar dimensões
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <p
