@@ -26,29 +26,36 @@ export function useCarReferencePhoto(
   options: UseCarReferencePhotoOptions = {},
 ): UseCarReferencePhotoResult {
   const enabled = options.enabled ?? true
+  const active = Boolean(enabled && carId)
+  const [resolvedId, setResolvedId] = useState<string | null>(null)
   const [photo, setPhoto] = useState<CarReferencePhoto | null>(null)
-  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (!enabled || !carId) {
-      setPhoto(null)
-      setLoading(false)
+    if (!active || !carId) {
       return
     }
 
     let cancelled = false
-    setLoading(true)
+    const id = carId
 
-    void fetchCarReferencePhoto(carId).then((result) => {
+    void fetchCarReferencePhoto(id).then((result) => {
       if (cancelled) return
+      setResolvedId(id)
       setPhoto(result)
-      setLoading(false)
     })
 
     return () => {
       cancelled = true
     }
-  }, [carId, enabled])
+  }, [active, carId])
 
-  return { photo, loading }
+  if (!active) {
+    return { photo: null, loading: false }
+  }
+
+  const ready = resolvedId === carId
+  return {
+    photo: ready ? photo : null,
+    loading: !ready,
+  }
 }

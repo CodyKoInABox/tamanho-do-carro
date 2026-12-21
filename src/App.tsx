@@ -13,6 +13,7 @@ import {
   type LineupLayout,
 } from './components/MultiCarLineup'
 import { PhotoCalibrationModal } from './components/PhotoCalibrationModal'
+import { ReferencePhotoStrip } from './components/ReferencePhotoStrip'
 import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
@@ -439,6 +440,11 @@ function App() {
                   onViewChange={setView}
                   mode={mode}
                   onModeChange={setMode}
+                />
+                <ReferencePhotoStrip
+                  car1={pair[0]}
+                  car2={pair[1]}
+                  onCalibratePhoto={setCalibrateCarId}
                 />
                 <div className="mt-2 flex flex-col gap-8">
                   <SpecsTable car1={pair[0]} car2={pair[1]} />

@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cars } from '../data/cars'
 import { listBrands } from '../lib/catalog'
+import * as wikiPhoto from '../lib/wikiPhoto'
 import { CatalogExplorer } from './CatalogExplorer'
 
 describe('CatalogExplorer', () => {
@@ -113,4 +114,63 @@ describe('CatalogExplorer', () => {
     await user.click(saveBtn)
     expect(onToggleSaved).toHaveBeenCalledWith('vw-tera')
   })
+
+  it('lazy-loads a Wikimedia thumbnail once the card enters the viewport', async () => {
+    const fetchSpy = vi
+      .spyOn(wikiPhoto, 'fetchCarReferencePhoto')
+      .mockResolvedValue({
+        imageUrl: 'https://upload.wikimedia.org/tera.jpg',
+        pageUrl: 'https://en.wikipedia.org/wiki/Volkswagen_Tera',
+        description: 'Compact SUV',
+      })
+
+    class ImmediateIntersectionObserver {
+      callback: IntersectionObserverCallback
+      constructor(callback: IntersectionObserverCallback) {
+        this.callback = callback
+      }
+      observe(target: Element) {
+        this.callback(
+          [
+            {
+              isIntersecting: true,
+              target,
+              intersectionRatio: 1,
+            } as IntersectionObserverEntry,
+          ],
+          this as unknown as IntersectionObserver,
+        )
+      }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() {
+        return []
+      }
+      root = null
+      rootMargin = ''
+      thresholds = []
+    }
+
+    vi.stubGlobal('IntersectionObserver', ImmediateIntersectionObserver)
+
+    const user = userEvent.setup()
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+    await user.type(screen.getByTestId('catalog-search'), 'tera')
+
+    const cardPhoto = await screen.findByTestId('catalog-card-photo-vw-tera')
+    expect(cardPhoto).toHaveAttribute('data-in-view', 'true')
+    expect(
+      await screen.findByTestId('catalog-card-photo-img-vw-tera'),
+    ).toHaveAttribute('src', 'https://upload.wikimedia.org/tera.jpg')
+    expect(fetchSpy).toHaveBeenCalledWith('vw-tera')
+
+    fetchSpy.mockRestore()
+    vi.unstubAllGlobals()
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
