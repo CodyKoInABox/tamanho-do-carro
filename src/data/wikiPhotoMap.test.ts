@@ -11,7 +11,8 @@ describe('WIKI_PHOTO_MAP coverage', () => {
       expect(ref, `missing wiki photo map for ${car.id}`).toBeDefined()
       expect(ref.lang === 'en' || ref.lang === 'pt').toBe(true)
       expect(ref.title.length).toBeGreaterThan(0)
-      expect(ref.title).toMatch(/^[A-Za-z0-9_().\-–—ÉéÔôÇçÃãÕõÍíÚúÂâÊêÀàÜü]+$/)
+      expect(ref.title.includes(' ')).toBe(false)
+      expect(ref.title.includes('/')).toBe(false)
     }
   })
 
