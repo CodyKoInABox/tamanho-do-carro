@@ -1,11 +1,21 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import { comparisonPresets } from './data/presets'
+import { THEME_STORAGE_KEY } from './lib/theme'
+
+beforeEach(() => {
+  window.localStorage.clear()
+  document.documentElement.classList.remove('dark')
+  document.documentElement.style.colorScheme = ''
+})
 
 afterEach(() => {
   window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
+  document.documentElement.classList.remove('dark')
+  document.documentElement.style.colorScheme = ''
   vi.restoreAllMocks()
 })
 
@@ -15,6 +25,9 @@ describe('App', () => {
 
     expect(
       screen.getByText('Tamanho do Carro', { selector: 'p' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Alternar tema claro/escuro' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Comparação visual' }),
@@ -197,5 +210,28 @@ describe('App', () => {
       ),
     ).toBeInTheDocument()
     expect(window.location.search).toContain('c2=ram-rampage')
+  })
+
+  it('alterna o tema claro/escuro e persiste em localStorage', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+
+    const toggle = screen.getByRole('button', {
+      name: 'Alternar tema claro/escuro',
+    })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+
+    await user.click(toggle)
+
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
   })
 })

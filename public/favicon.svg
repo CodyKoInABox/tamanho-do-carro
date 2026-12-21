@@ -1,14 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="14" fill="#0f766e"/>
+  <!-- ruler / scale motif -->
   <path
-    d="M14 38h36l-3.5-10.5a4 4 0 0 0-3.8-2.7H21.3a4 4 0 0 0-3.8 2.7L14 38Z"
+    d="M10 14h44"
+    stroke="#99f6e4"
+    stroke-width="2"
+    stroke-linecap="round"
+  />
+  <path
+    d="M14 11v6M22 12.5v3M30 11v6M38 12.5v3M46 11v6M54 12.5v3"
+    stroke="#ecfeff"
+    stroke-width="1.75"
+    stroke-linecap="round"
+  />
+  <!-- car silhouette -->
+  <path
+    d="M14 40h36l-3.5-10.5a4 4 0 0 0-3.8-2.7H21.3a4 4 0 0 0-3.8 2.7L14 40Z"
     fill="#ecfeff"
   />
   <path
-    d="M18 38h28v4.5a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 18 42.5V38Z"
+    d="M18 40h28v4.5a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 18 44.5V40Z"
     fill="#99f6e4"
   />
-  <circle cx="22" cy="43" r="3.5" fill="#134e4a"/>
-  <circle cx="42" cy="43" r="3.5" fill="#134e4a"/>
-  <path d="M24 28.5h16" stroke="#0f766e" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="22" cy="45" r="3.5" fill="#134e4a"/>
+  <circle cx="42" cy="45" r="3.5" fill="#134e4a"/>
+  <path d="M24 30.5h16" stroke="#0f766e" stroke-width="2" stroke-linecap="round"/>
 </svg>

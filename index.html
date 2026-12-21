@@ -9,6 +9,18 @@
       name="description"
       content="Compare o tamanho dos carros brasileiros visualmente. Veja comprimento, largura e altura lado a lado."
     />
+    <meta
+      property="og:title"
+      content="Tamanho do Carro — Compare carros brasileiros"
+    />
+    <meta
+      property="og:description"
+      content="Compare o tamanho dos carros brasileiros visualmente. Veja comprimento, largura e altura lado a lado."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="theme-color" content="#0f766e" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,6 +28,23 @@
       rel="stylesheet"
     />
     <title>Tamanho do Carro — Compare carros brasileiros</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem('tdc-theme')
+          var theme =
+            stored === 'light' || stored === 'dark'
+              ? stored
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+          if (theme === 'dark') document.documentElement.classList.add('dark')
+          document.documentElement.style.colorScheme = theme
+        } catch (e) {
+          /* ignore */
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

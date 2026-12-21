@@ -4,6 +4,8 @@ Compare o tamanho dos carros brasileiros visualmente.
 
 Aplicação web inspirada no [carsized.com](https://www.carsized.com), focada no mercado brasileiro: escolha modelos e veja comprimento, largura e altura lado a lado.
 
+**Live:** [https://codykoinabox.github.io/tamanho-do-carro/](https://codykoinabox.github.io/tamanho-do-carro/)
+
 ## Catálogo
 
 O catálogo curado em `src/data/cars.ts` cobre **78 modelos** do mercado brasileiro (dimensões oficiais em mm), com destaque para chineses/EVs e SUVs/picapes populares — inclusive entradas ausentes ou raras no CarSized.
@@ -24,8 +26,8 @@ O catálogo curado em `src/data/cars.ts` cobre **78 modelos** do mercado brasile
 - [x] Compartilhamento de comparações
 - [x] Tabela de especificações e checagem de garagem
 - [x] Explorar catálogo (busca, filtros, ordenação e atalhos para comparar)
-- [ ] Tema claro/escuro e SEO
-- [ ] Deploy no GitHub Pages
+- [x] Tema claro/escuro e SEO
+- [x] Deploy no GitHub Pages
 
 ## Desenvolvimento local
 
@@ -43,6 +45,16 @@ npm run dev
 | `npm run typecheck` | Verificação de tipos (`tsc --noEmit`) |
 | `npm run test` | Testes com Vitest |
 | `npm run build` | Build de produção |
+
+## GitHub Pages
+
+O workflow `.github/workflows/deploy.yml` publica o build em Pages a cada push em `main` (e via `workflow_dispatch`).
+
+1. No repositório: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. O build usa `VITE_BASE_PATH=/tamanho-do-carro/` para servir sob o caminho do projeto.
+3. Desenvolvimento local e hosting genérico continuam com `base: '/'` (padrão quando `VITE_BASE_PATH` não está definido).
+
+URL publicada: https://codykoinabox.github.io/tamanho-do-carro/
 
 ## Licença
 
