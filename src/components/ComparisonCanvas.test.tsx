@@ -249,9 +249,9 @@ describe('ComparisonCanvas', () => {
     expect(
       within(sideBySide).getByTestId('human-scale-reference'),
     ).toBeInTheDocument()
-    // Person sits between the two cars in Lado a lado.
+    // Person leads on the left so it stays visible at the default scroll origin.
     expect(sideBySide.children).toHaveLength(3)
-    expect(sideBySide.children[1]).toHaveAttribute(
+    expect(sideBySide.children[0]).toHaveAttribute(
       'data-testid',
       'human-scale-reference',
     )

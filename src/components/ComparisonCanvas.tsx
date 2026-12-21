@@ -683,6 +683,9 @@ export function ComparisonCanvas({
                 }}
                 data-testid="side-by-side-layer"
               >
+                {showHuman ? (
+                  <HumanScaleReference heightMm={humanHeightMm} scale={scale} />
+                ) : null}
                 <div className="relative flex flex-col items-center gap-2">
                   <CarGraphic
                     car={car1}
@@ -703,9 +706,6 @@ export function ComparisonCanvas({
                     </div>
                   ) : null}
                 </div>
-                {showHuman ? (
-                  <HumanScaleReference heightMm={humanHeightMm} scale={scale} />
-                ) : null}
                 <div className="relative flex flex-col items-center gap-2">
                   <CarGraphic
                     car={car2}
