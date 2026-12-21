@@ -41,6 +41,12 @@ import {
   type LineupSortDirection,
   type LineupSortMetric,
 } from '../lib/lineupSort'
+import {
+  LINEUP_CONVOY_GAP_MM,
+  computeLineupStats,
+  formatConvoyLengthLabel,
+  lineupStatsCarLabel,
+} from '../lib/lineupStats'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
 import { CarPickerModal } from './CarPickerModal'
@@ -385,6 +391,13 @@ export function MultiCarLineup({
     onCompareFirstTwo(carIds[0]!, carIds[1]!)
   }
 
+  const groupStats = useMemo(() => computeLineupStats(cars), [cars])
+
+  function handleCompareExtremes() {
+    if (!onCompareFirstTwo || !groupStats) return
+    onCompareFirstTwo(groupStats.longest.id, groupStats.shortest.id)
+  }
+
   const rootClass = ['flex flex-col gap-6', className].filter(Boolean).join(' ')
 
   return (
@@ -650,6 +663,91 @@ export function MultiCarLineup({
           </button>
         </div>
       </div>
+
+      {groupStats ? (
+        <div
+          className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-3 sm:px-4"
+          data-testid="lineup-group-summary"
+          aria-labelledby="lineup-group-summary-title"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="lineup-group-summary-title"
+              className="font-display text-sm font-semibold tracking-tight text-[var(--color-ink)] sm:text-base"
+            >
+              Resumo do Grupo &amp; Comboio em Fila
+            </h2>
+            {onCompareFirstTwo &&
+            groupStats.longest.id !== groupStats.shortest.id ? (
+              <button
+                type="button"
+                onClick={handleCompareExtremes}
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] sm:text-sm"
+                aria-label={`Comparar extremos: ${lineupStatsCarLabel(groupStats.longest)} × ${lineupStatsCarLabel(groupStats.shortest)}`}
+                data-testid="lineup-compare-extremes"
+              >
+                <ArrowLeftRight className="size-3.5" aria-hidden="true" />
+                Comparar extremos (maior × menor)
+              </button>
+            ) : null}
+          </div>
+          <ul
+            className="m-0 flex list-none flex-wrap gap-2 p-0"
+            data-testid="lineup-group-summary-pills"
+          >
+            <li
+              className="inline-flex max-w-full items-baseline gap-1.5 rounded-lg border border-[var(--color-accent)]/30 bg-[var(--color-accent-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--color-accent)]"
+              data-testid="lineup-stat-longest"
+            >
+              <span className="shrink-0 opacity-80">Mais longo</span>
+              <span className="truncate text-[var(--color-ink)]">
+                {lineupStatsCarLabel(groupStats.longest)}
+              </span>
+            </li>
+            <li
+              className="inline-flex max-w-full items-baseline gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-muted)]"
+              data-testid="lineup-stat-shortest"
+            >
+              <span className="shrink-0 opacity-80">Mais curto</span>
+              <span className="truncate text-[var(--color-ink)]">
+                {lineupStatsCarLabel(groupStats.shortest)}
+              </span>
+            </li>
+            <li
+              className="inline-flex max-w-full items-baseline gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-muted)]"
+              data-testid="lineup-stat-widest"
+            >
+              <span className="shrink-0 opacity-80">Mais largo</span>
+              <span className="truncate text-[var(--color-ink)]">
+                {lineupStatsCarLabel(groupStats.widest)}
+              </span>
+            </li>
+            {groupStats.largestTrunk ? (
+              <li
+                className="inline-flex max-w-full items-baseline gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--color-muted)]"
+                data-testid="lineup-stat-largest-trunk"
+              >
+                <span className="shrink-0 opacity-80">Maior porta-malas</span>
+                <span className="truncate text-[var(--color-ink)]">
+                  {lineupStatsCarLabel(groupStats.largestTrunk)}
+                </span>
+              </li>
+            ) : null}
+            <li
+              className="inline-flex max-w-full items-baseline gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--color-ink)]"
+              data-testid="lineup-stat-convoy"
+              title={`${groupStats.totalLengthMm.toLocaleString('pt-BR')} mm de carroceria + ${(cars.length - 1) * LINEUP_CONVOY_GAP_MM} mm de folgas`}
+            >
+              <span className="shrink-0 text-[var(--color-muted)] opacity-80">
+                Fila total
+              </span>
+              <span>
+                {formatConvoyLengthLabel(groupStats.convoyLengthWithGapsMm)}
+              </span>
+            </li>
+          </ul>
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
         <SegmentedControl
