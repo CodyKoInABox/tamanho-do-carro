@@ -151,6 +151,18 @@ describe('GarageFitChecker', () => {
     ).toBeInTheDocument()
   })
 
+  it('renderiza o verificador de teto do shopping / prédio abaixo do portão', () => {
+    render(<GarageFitChecker car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.getByTestId('roof-clearance-card')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        name: 'Passa no teto do shopping / prédio?',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('roof-portal-diagram')).toBeInTheDocument()
+  })
+
   it('copia o link desta vaga com tab=garagem e dimensões', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)
