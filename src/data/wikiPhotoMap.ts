@@ -256,6 +256,20 @@ export const WIKI_PHOTO_MAP: Readonly<Record<string, WikiPhotoRef>> = {
   'ford-corcel-ii': { lang: 'pt', title: 'Ford_Corcel' },
   'vw-gol-gti': { lang: 'pt', title: 'Volkswagen_Gol' },
   'alfa-romeo-2300': { lang: 'pt', title: 'Alfa_Romeo_2300' },
+
+  // ─── Marco 200+: utilitários, premium e faltantes BR ─────────────────
+  'fiat-fiorino': { lang: 'pt', title: 'Fiat_Fiorino' },
+  'renault-master': { lang: 'en', title: 'Renault_Master' },
+  'fiat-ducato': { lang: 'en', title: 'Fiat_Ducato' },
+  'peugeot-expert': { lang: 'en', title: 'Peugeot_Expert' },
+  'land-rover-defender-110': { lang: 'en', title: 'Land_Rover_Defender_(L663)' },
+  'chevrolet-trailblazer': { lang: 'en', title: 'Chevrolet_TrailBlazer_(SUV)' },
+  'land-rover-range-rover-evoque': { lang: 'en', title: 'Range_Rover_Evoque' },
+  'mazda-cx-30': { lang: 'en', title: 'Mazda_CX-30' },
+  'bmw-ix1': { lang: 'en', title: 'BMW_iX1' },
+  'mercedes-eqa': { lang: 'en', title: 'Mercedes-Benz_EQA' },
+  'porsche-macan': { lang: 'en', title: 'Porsche_Macan' },
+  'toyota-camry': { lang: 'en', title: 'Toyota_Camry' },
 }
 
 /** Lookup helper for a catalog car id. */

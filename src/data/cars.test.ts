@@ -22,11 +22,11 @@ const POWERTRAINS = new Set([
 ])
 
 describe('Brazilian car catalog integrity', () => {
-  it('contains at least 175 unique Brazilian market models', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(175)
+  it('contains at least 200 unique Brazilian market models', () => {
+    expect(cars.length).toBeGreaterThanOrEqual(200)
     const ids = cars.map((car) => car.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(new Set(ids).size).toBeGreaterThanOrEqual(175)
+    expect(new Set(ids).size).toBeGreaterThanOrEqual(200)
   })
 
   it('has unique slug ids', () => {
@@ -63,9 +63,11 @@ describe('Brazilian car catalog integrity', () => {
       expect(d.lengthMm).toBeGreaterThanOrEqual(3000)
       expect(d.lengthMm).toBeLessThanOrEqual(6000)
       expect(d.widthMm).toBeGreaterThanOrEqual(1400)
-      expect(d.widthMm).toBeLessThanOrEqual(2200)
+      // Large furgões (Ducato Cargo) exceed 2200 mm body width.
+      expect(d.widthMm).toBeLessThanOrEqual(2300)
       expect(d.heightMm).toBeGreaterThanOrEqual(1200)
-      expect(d.heightMm).toBeLessThanOrEqual(2200)
+      // Tall utilitários (Master L1H1 / Ducato Cargo) exceed 2200 mm.
+      expect(d.heightMm).toBeLessThanOrEqual(2600)
       expect(d.wheelbaseMm).toBeGreaterThanOrEqual(2000)
       // Full-size pickups (F-150 SuperCrew, etc.) exceed 3600 mm.
       expect(d.wheelbaseMm).toBeLessThanOrEqual(3750)
@@ -75,7 +77,8 @@ describe('Brazilian car catalog integrity', () => {
       }
       if (d.trunkLiters !== undefined) {
         expect(d.trunkLiters).toBeGreaterThan(0)
-        expect(d.trunkLiters).toBeLessThanOrEqual(1200)
+        // Cargo vans publish baú volume well above passenger trunks.
+        expect(d.trunkLiters).toBeLessThanOrEqual(12000)
       }
       if (d.curbWeightKg !== undefined) {
         expect(d.curbWeightKg).toBeGreaterThanOrEqual(700)
@@ -303,6 +306,18 @@ describe('Brazilian car catalog integrity', () => {
       'ford-corcel-ii',
       'vw-gol-gti',
       'alfa-romeo-2300',
+      'fiat-fiorino',
+      'renault-master',
+      'fiat-ducato',
+      'peugeot-expert',
+      'land-rover-defender-110',
+      'chevrolet-trailblazer',
+      'land-rover-range-rover-evoque',
+      'mazda-cx-30',
+      'bmw-ix1',
+      'mercedes-eqa',
+      'porsche-macan',
+      'toyota-camry',
     ]
 
     for (const id of requiredIds) {
@@ -341,6 +356,47 @@ describe('Brazilian car catalog integrity', () => {
       expect(d.wheelbaseMm).toBeLessThan(d.lengthMm)
       expect(d.curbWeightKg).toBeGreaterThanOrEqual(700)
       expect(d.curbWeightKg).toBeLessThanOrEqual(3500)
+      if (d.turningCircleM !== undefined) {
+        expect(d.turningCircleM).toBeGreaterThanOrEqual(8)
+        expect(d.turningCircleM).toBeLessThanOrEqual(15)
+      }
+    }
+  })
+
+  it('keeps newly added utilitários / premium BR models within dimension bounds', () => {
+    const milestoneIds = [
+      'fiat-fiorino',
+      'renault-master',
+      'fiat-ducato',
+      'peugeot-expert',
+      'land-rover-defender-110',
+      'chevrolet-trailblazer',
+      'land-rover-range-rover-evoque',
+      'mazda-cx-30',
+      'bmw-ix1',
+      'mercedes-eqa',
+      'porsche-macan',
+      'toyota-camry',
+    ]
+
+    for (const id of milestoneIds) {
+      const car = getCarById(id)
+      expect(car, `missing ${id}`).toBeDefined()
+      const d = car!.dimensions
+      expect(d.lengthMm).toBeGreaterThanOrEqual(3000)
+      expect(d.lengthMm).toBeLessThanOrEqual(6000)
+      expect(d.widthMm).toBeGreaterThanOrEqual(1400)
+      expect(d.widthMm).toBeLessThanOrEqual(2300)
+      expect(d.heightMm).toBeGreaterThanOrEqual(1200)
+      expect(d.heightMm).toBeLessThanOrEqual(2600)
+      expect(d.widthWithMirrorsMm).toBeGreaterThan(d.widthMm!)
+      expect(d.wheelbaseMm).toBeLessThan(d.lengthMm)
+      expect(d.curbWeightKg).toBeGreaterThanOrEqual(700)
+      expect(d.curbWeightKg).toBeLessThanOrEqual(3500)
+      if (d.trunkLiters !== undefined) {
+        expect(d.trunkLiters).toBeGreaterThan(0)
+        expect(d.trunkLiters).toBeLessThanOrEqual(12000)
+      }
       if (d.turningCircleM !== undefined) {
         expect(d.turningCircleM).toBeGreaterThanOrEqual(8)
         expect(d.turningCircleM).toBeLessThanOrEqual(15)
