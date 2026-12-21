@@ -7,6 +7,7 @@ import {
   ComparisonCanvas,
   type ComparisonMode,
 } from './components/ComparisonCanvas'
+import { ComparisonHistoryBar } from './components/ComparisonHistoryBar'
 import { GarageFitChecker } from './components/GarageFitChecker'
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal'
 import { MinhaGaragem } from './components/MinhaGaragem'
@@ -29,6 +30,16 @@ import {
   mergeCarWithCustomPhotos,
   toCustomPhotoView,
 } from './lib/customPhotoStorage'
+import {
+  clearHistory,
+  loadFavorites,
+  loadHistory,
+  recordComparison,
+  saveFavorites,
+  saveHistory,
+  toggleFavoritePair,
+  type ComparisonPair,
+} from './lib/comparisonHistory'
 import {
   clearRecentComparisons,
   loadRecentComparisons,
@@ -106,6 +117,12 @@ function App() {
   const [recentComparisons, setRecentComparisons] = useState<
     RecentComparison[]
   >(() => loadRecentComparisons())
+  const [comparisonHistory, setComparisonHistory] = useState<ComparisonPair[]>(
+    () => loadHistory(),
+  )
+  const [comparisonFavorites, setComparisonFavorites] = useState<
+    ComparisonPair[]
+  >(() => loadFavorites())
   const [customPhotoRevision, setCustomPhotoRevision] = useState(0)
   const [calibrateCarId, setCalibrateCarId] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
@@ -220,9 +237,36 @@ function App() {
     garageUrlState,
   ])
 
+  function validCarIds(): string[] {
+    return allCars.map((car) => car.id)
+  }
+
   function rememberComparison(next1: string, next2: string) {
     if (!getById(next1) || !getById(next2) || next1 === next2) return
     setRecentComparisons(recordRecentComparison(next1, next2))
+    setComparisonHistory((prev) => {
+      const next = recordComparison(prev, next1, next2)
+      return saveHistory(next, validCarIds())
+    })
+  }
+
+  function handleToggleFavoritePair() {
+    if (!getById(car1Id) || !getById(car2Id) || car1Id === car2Id) return
+    setComparisonFavorites((prev) => {
+      const next = toggleFavoritePair(prev, car1Id, car2Id)
+      return saveFavorites(next, validCarIds())
+    })
+  }
+
+  function handleSelectHistoryPair(nextA: string, nextB: string) {
+    setCar1Id(nextA)
+    setCar2Id(nextB)
+    rememberComparison(nextA, nextB)
+    setAppMode('compare')
+  }
+
+  function handleClearComparisonHistory() {
+    setComparisonHistory(clearHistory())
   }
 
   function handleToggleTheme() {
@@ -594,6 +638,16 @@ function App() {
                   catalog={allCars}
                   onPersistCustomCar={handlePersistCustomCar}
                   onDeleteCustomCar={handleDeleteCustomCar}
+                />
+                <ComparisonHistoryBar
+                  carAId={car1Id}
+                  carBId={car2Id}
+                  history={comparisonHistory}
+                  favorites={comparisonFavorites}
+                  resolveCar={getById}
+                  onSelectPair={handleSelectHistoryPair}
+                  onToggleFavorite={handleToggleFavoritePair}
+                  onClearHistory={handleClearComparisonHistory}
                 />
                 <MinhaGaragem
                   savedCarIds={savedCarIds}
