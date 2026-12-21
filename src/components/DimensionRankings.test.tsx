@@ -15,6 +15,10 @@ describe('DimensionRankings', () => {
       screen.getByRole('heading', { name: /Rankings do Brasil/i }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('dimension-rankings-panel')).toBeInTheDocument()
+    expect(screen.getByTestId('size-quiz-card')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: /Quiz: Qual carro é maior\?/i }),
+    ).toBeInTheDocument()
     expect(screen.getByTestId('rankings-metric-trunk')).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -207,5 +211,25 @@ describe('DimensionRankings', () => {
     expect(screen.getByTestId('rankings-category-minivan')).toHaveTextContent(
       'Minivan/Van',
     )
+  })
+
+  it('forwards onComparePair from the size quiz Comparar esses dois button', async () => {
+    const user = userEvent.setup()
+    const onComparePair = vi.fn()
+    render(
+      <DimensionRankings
+        onUseAsCar1={vi.fn()}
+        onUseAsCar2={vi.fn()}
+        onComparePair={onComparePair}
+      />,
+    )
+
+    await user.click(screen.getByTestId('size-quiz-option-A'))
+    await user.click(screen.getByTestId('size-quiz-compare'))
+    expect(onComparePair).toHaveBeenCalledTimes(1)
+    const [idA, idB] = onComparePair.mock.calls[0]!
+    expect(typeof idA).toBe('string')
+    expect(typeof idB).toBe('string')
+    expect(idA).not.toBe(idB)
   })
 })

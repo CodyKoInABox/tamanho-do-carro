@@ -11,6 +11,7 @@ import {
   type RankingMetric,
 } from '../lib/rankings'
 import type { CarModel } from '../types/car'
+import { SizeQuizCard } from './SizeQuizCard'
 
 export interface DimensionRankingsProps {
   onUseAsCar1: (carId: string) => void
@@ -129,6 +130,8 @@ export function DimensionRankings({
           className="flex flex-col gap-4 border-t border-[var(--color-border)] px-4 py-4 sm:px-5"
           data-testid="dimension-rankings-panel"
         >
+          <SizeQuizCard catalog={catalog} onSelectPair={onComparePair} />
+
           <div className="flex flex-col gap-3">
             <fieldset data-testid="rankings-metric-pills">
               <legend className="mb-2 text-xs font-semibold tracking-wide text-[var(--color-muted)] uppercase">
