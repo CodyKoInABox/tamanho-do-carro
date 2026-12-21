@@ -22,11 +22,11 @@ const POWERTRAINS = new Set([
 ])
 
 describe('Brazilian car catalog integrity', () => {
-  it('contains at least 160 unique Brazilian market models', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(160)
+  it('contains at least 175 unique Brazilian market models', () => {
+    expect(cars.length).toBeGreaterThanOrEqual(175)
     const ids = cars.map((car) => car.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(new Set(ids).size).toBeGreaterThanOrEqual(160)
+    expect(new Set(ids).size).toBeGreaterThanOrEqual(175)
   })
 
   it('has unique slug ids', () => {
@@ -273,10 +273,63 @@ describe('Brazilian car catalog integrity', () => {
       'vw-id4',
       'gwm-tank-500',
       'audi-q5',
+      'hyundai-hb20s',
+      'renault-oroch',
+      'citroen-c3-aircross',
+      'fiat-fastback-abarth',
+      'fiat-pulse-abarth',
+      'caoa-chery-tiggo-7-sport',
+      'caoa-chery-tiggo-8-pro',
+      'byd-seal-u',
+      'honda-city-hatchback',
+      'vw-polo-track',
+      'renault-captur',
+      'chevrolet-equinox',
+      'geely-ex2',
+      'gac-gs4',
+      'kia-carnival',
     ]
 
     for (const id of requiredIds) {
       expect(getCarById(id), `missing ${id}`).toBeDefined()
+    }
+  })
+
+  it('keeps newly added 2024–26 BR demand models within dimension bounds', () => {
+    const newDemandIds = [
+      'hyundai-hb20s',
+      'renault-oroch',
+      'citroen-c3-aircross',
+      'fiat-fastback-abarth',
+      'fiat-pulse-abarth',
+      'caoa-chery-tiggo-7-sport',
+      'caoa-chery-tiggo-8-pro',
+      'byd-seal-u',
+      'honda-city-hatchback',
+      'vw-polo-track',
+      'renault-captur',
+      'chevrolet-equinox',
+      'geely-ex2',
+      'gac-gs4',
+      'kia-carnival',
+    ]
+
+    for (const id of newDemandIds) {
+      const car = getCarById(id)
+      expect(car, `missing ${id}`).toBeDefined()
+      const d = car!.dimensions
+      expect(d.lengthMm).toBeGreaterThanOrEqual(3000)
+      expect(d.lengthMm).toBeLessThanOrEqual(6000)
+      expect(d.widthMm).toBeGreaterThanOrEqual(1400)
+      expect(d.widthMm).toBeLessThanOrEqual(2200)
+      expect(d.widthWithMirrorsMm).toBeGreaterThan(d.widthMm)
+      expect(d.wheelbaseMm).toBeLessThan(d.lengthMm)
+      expect(d.curbWeightKg).toBeGreaterThanOrEqual(700)
+      expect(d.curbWeightKg).toBeLessThanOrEqual(3500)
+      if (d.turningCircleM !== undefined) {
+        expect(d.turningCircleM).toBeGreaterThanOrEqual(8)
+        expect(d.turningCircleM).toBeLessThanOrEqual(15)
+      }
     }
   })
 

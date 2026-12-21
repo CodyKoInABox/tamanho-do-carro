@@ -4,7 +4,7 @@ import { WIKI_PHOTO_MAP, getWikiPhotoRef } from './wikiPhotoMap'
 
 describe('WIKI_PHOTO_MAP coverage', () => {
   it('maps every catalog car id (100% coverage)', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(160)
+    expect(cars.length).toBeGreaterThanOrEqual(175)
     expect(cars.length).toBe(Object.keys(WIKI_PHOTO_MAP).length)
 
     for (const car of cars) {
@@ -14,6 +14,30 @@ describe('WIKI_PHOTO_MAP coverage', () => {
       expect(ref.title.length).toBeGreaterThan(0)
       expect(ref.title.includes(' ')).toBe(false)
       expect(ref.title.includes('/')).toBe(false)
+    }
+  })
+
+  it('covers every newly added high-demand BR catalog id', () => {
+    const newDemandIds = [
+      'hyundai-hb20s',
+      'renault-oroch',
+      'citroen-c3-aircross',
+      'fiat-fastback-abarth',
+      'fiat-pulse-abarth',
+      'caoa-chery-tiggo-7-sport',
+      'caoa-chery-tiggo-8-pro',
+      'byd-seal-u',
+      'honda-city-hatchback',
+      'vw-polo-track',
+      'renault-captur',
+      'chevrolet-equinox',
+      'geely-ex2',
+      'gac-gs4',
+      'kia-carnival',
+    ]
+
+    for (const id of newDemandIds) {
+      expect(WIKI_PHOTO_MAP[id], `missing wiki photo map for ${id}`).toBeDefined()
     }
   })
 

@@ -222,6 +222,23 @@ export const WIKI_PHOTO_MAP: Readonly<Record<string, WikiPhotoRef>> = {
   'vw-id4': { lang: 'en', title: 'Volkswagen_ID.4' },
   'gwm-tank-500': { lang: 'en', title: 'Tank_500' },
   'audi-q5': { lang: 'en', title: 'Audi_Q5' },
+
+  // ─── Alta demanda BR 2024–26 + faltantes populares ───────────────────
+  'hyundai-hb20s': { lang: 'en', title: 'Hyundai_HB20' },
+  'renault-oroch': { lang: 'en', title: 'Renault_Oroch' },
+  'citroen-c3-aircross': { lang: 'en', title: 'Citroën_C3_Aircross' },
+  'fiat-fastback-abarth': { lang: 'en', title: 'Fiat_Fastback' },
+  'fiat-pulse-abarth': { lang: 'en', title: 'Fiat_Pulse' },
+  'caoa-chery-tiggo-7-sport': { lang: 'en', title: 'Chery_Tiggo_7' },
+  'caoa-chery-tiggo-8-pro': { lang: 'en', title: 'Chery_Tiggo_8' },
+  'byd-seal-u': { lang: 'en', title: 'BYD_Seal_U' },
+  'honda-city-hatchback': { lang: 'en', title: 'Honda_City' },
+  'vw-polo-track': { lang: 'en', title: 'Volkswagen_Polo' },
+  'renault-captur': { lang: 'en', title: 'Renault_Captur' },
+  'chevrolet-equinox': { lang: 'en', title: 'Chevrolet_Equinox' },
+  'geely-ex2': { lang: 'en', title: 'Geely_EX2' },
+  'gac-gs4': { lang: 'en', title: 'Trumpchi_GS4' },
+  'kia-carnival': { lang: 'en', title: 'Kia_Carnival' },
 }
 
 /** Lookup helper for a catalog car id. */
