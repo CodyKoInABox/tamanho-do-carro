@@ -7,10 +7,20 @@ import {
   type ComparisonMode,
 } from './components/ComparisonCanvas'
 import { GarageFitChecker } from './components/GarageFitChecker'
+import { MinhaGaragem } from './components/MinhaGaragem'
 import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
 import type { CarView } from './lib/carGraphic'
+import {
+  clearRecentComparisons,
+  loadRecentComparisons,
+  loadSavedCarIds,
+  recordRecentComparison,
+  removeSavedCarId,
+  toggleSavedCarId,
+  type RecentComparison,
+} from './lib/garageStorage'
 import { initTheme, toggleTheme, type Theme } from './lib/theme'
 import {
   buildShareableUrl,
@@ -54,6 +64,12 @@ function App() {
   const [mode, setMode] = useState<ComparisonMode>(initial.mode)
   const [appMode, setAppMode] = useState<AppMode>('compare')
   const [theme, setThemeState] = useState<Theme>(() => initTheme())
+  const [savedCarIds, setSavedCarIds] = useState<string[]>(() =>
+    loadSavedCarIds(),
+  )
+  const [recentComparisons, setRecentComparisons] = useState<
+    RecentComparison[]
+  >(() => loadRecentComparisons())
 
   const pair = useMemo(() => resolvePair(car1Id, car2Id), [car1Id, car2Id])
   const activePresetId = matchingPresetId(car1Id, car2Id)
@@ -63,8 +79,42 @@ function App() {
     syncComparisonUrl({ car1Id, car2Id, view, mode })
   }, [car1Id, car2Id, view, mode])
 
+  function rememberComparison(next1: string, next2: string) {
+    if (!getCarById(next1) || !getCarById(next2) || next1 === next2) return
+    setRecentComparisons(recordRecentComparison(next1, next2))
+  }
+
   function handleToggleTheme() {
     setThemeState(toggleTheme())
+  }
+
+  function handleToggleSaved(carId: string) {
+    setSavedCarIds(toggleSavedCarId(carId).ids)
+  }
+
+  function handleRemoveSaved(carId: string) {
+    setSavedCarIds(removeSavedCarId(carId))
+  }
+
+  function handleRestoreComparison(recent: RecentComparison) {
+    setCar1Id(recent.car1Id)
+    setCar2Id(recent.car2Id)
+    rememberComparison(recent.car1Id, recent.car2Id)
+    setAppMode('compare')
+  }
+
+  function handleClearRecent() {
+    setRecentComparisons(clearRecentComparisons())
+  }
+
+  function changeCar1(nextId: string) {
+    setCar1Id(nextId)
+    rememberComparison(nextId, car2Id)
+  }
+
+  function changeCar2(nextId: string) {
+    setCar2Id(nextId)
+    rememberComparison(car1Id, nextId)
   }
 
   function applyPreset(presetId: string) {
@@ -72,26 +122,31 @@ function App() {
     if (!preset) return
     setCar1Id(preset.carIds[0])
     setCar2Id(preset.carIds[1])
+    rememberComparison(preset.carIds[0], preset.carIds[1])
   }
 
   function swapCars() {
     setCar1Id(car2Id)
     setCar2Id(car1Id)
+    rememberComparison(car2Id, car1Id)
   }
 
   function pickRandom() {
     const [next1, next2] = pickRandomCarPair()
     setCar1Id(next1)
     setCar2Id(next2)
+    rememberComparison(next1, next2)
   }
 
   function useAsCar1(nextId: string) {
     setCar1Id(nextId)
+    rememberComparison(nextId, car2Id)
     setAppMode('compare')
   }
 
   function useAsCar2(nextId: string) {
     setCar2Id(nextId)
+    rememberComparison(car1Id, nextId)
     setAppMode('compare')
   }
 
@@ -169,6 +224,8 @@ function App() {
           <CatalogExplorer
             onUseAsCar1={useAsCar1}
             onUseAsCar2={useAsCar2}
+            savedCarIds={savedCarIds}
+            onToggleSaved={handleToggleSaved}
           />
         ) : (
           <section
@@ -229,11 +286,22 @@ function App() {
                 <CarSelectorBar
                   car1={pair[0]}
                   car2={pair[1]}
-                  onChangeCar1={setCar1Id}
-                  onChangeCar2={setCar2Id}
+                  onChangeCar1={changeCar1}
+                  onChangeCar2={changeCar2}
                   onSwap={swapCars}
                   onRandom={pickRandom}
                   onCopyLink={copyShareLink}
+                  savedCarIds={savedCarIds}
+                  onToggleSaved={handleToggleSaved}
+                />
+                <MinhaGaragem
+                  savedCarIds={savedCarIds}
+                  recentComparisons={recentComparisons}
+                  onUseAsCar1={useAsCar1}
+                  onUseAsCar2={useAsCar2}
+                  onRemoveSaved={handleRemoveSaved}
+                  onRestoreComparison={handleRestoreComparison}
+                  onClearRecent={handleClearRecent}
                 />
                 <ComparisonCanvas
                   car1={pair[0]}

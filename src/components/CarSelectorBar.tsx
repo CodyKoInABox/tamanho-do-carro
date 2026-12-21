@@ -9,6 +9,7 @@ import {
 import type { CarModel } from '../types/car'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
 import { CarPickerModal } from './CarPickerModal'
+import { SaveCarButton } from './SaveCarButton'
 
 export interface CarSelectorBarProps {
   car1: CarModel
@@ -18,6 +19,8 @@ export interface CarSelectorBarProps {
   onSwap: () => void
   onRandom: () => void
   onCopyLink: () => void | Promise<void>
+  savedCarIds?: string[]
+  onToggleSaved?: (carId: string) => void
   className?: string
 }
 
@@ -28,11 +31,15 @@ function SlotCard({
   car,
   color,
   onTrocar,
+  saved,
+  onToggleSaved,
 }: {
   label: string
   car: CarModel
   color: string
   onTrocar: () => void
+  saved?: boolean
+  onToggleSaved?: (carId: string) => void
 }) {
   return (
     <article
@@ -59,15 +66,26 @@ function SlotCard({
             {formatYearRange(car.yearStart, car.yearEnd)}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onTrocar}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
-          aria-label={`Trocar ${label}: ${car.brand} ${car.model}`}
-        >
-          <RefreshCw className="size-3.5" aria-hidden="true" />
-          Trocar
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onToggleSaved ? (
+            <SaveCarButton
+              carId={car.id}
+              carLabel={`${car.brand} ${car.model}`}
+              saved={Boolean(saved)}
+              onToggle={onToggleSaved}
+              testId={`save-car-selector-${label.toLowerCase().replace(/\s+/g, '-')}`}
+            />
+          ) : null}
+          <button
+            type="button"
+            onClick={onTrocar}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+            aria-label={`Trocar ${label}: ${car.brand} ${car.model}`}
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            Trocar
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -110,6 +128,8 @@ export function CarSelectorBar({
   onSwap,
   onRandom,
   onCopyLink,
+  savedCarIds = [],
+  onToggleSaved,
   className,
 }: CarSelectorBarProps) {
   const [pickerSlot, setPickerSlot] = useState<PickerSlot>(null)
@@ -136,6 +156,8 @@ export function CarSelectorBar({
           car={car1}
           color={CAR1_COLOR}
           onTrocar={() => setPickerSlot(1)}
+          saved={savedCarIds.includes(car1.id)}
+          onToggleSaved={onToggleSaved}
         />
 
         <div className="flex shrink-0 flex-row flex-wrap items-center justify-center gap-2 lg:w-36 lg:flex-col lg:justify-center">
@@ -174,6 +196,8 @@ export function CarSelectorBar({
           car={car2}
           color={CAR2_COLOR}
           onTrocar={() => setPickerSlot(2)}
+          saved={savedCarIds.includes(car2.id)}
+          onToggleSaved={onToggleSaved}
         />
       </div>
 
