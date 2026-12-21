@@ -232,4 +232,42 @@ describe('DimensionRankings', () => {
     expect(typeof idB).toBe('string')
     expect(idA).not.toBe(idB)
   })
+
+  it('renders the fleet percentile card at the top of the rankings panel', () => {
+    render(
+      <DimensionRankings onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    const panel = screen.getByTestId('dimension-rankings-panel')
+    const fleetCard = within(panel).getByTestId('fleet-percentile-card')
+    expect(fleetCard).toBeInTheDocument()
+    expect(
+      within(fleetCard).getByRole('heading', {
+        name: /Percentil na Frota Brasileira/i,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(fleetCard).getByTestId('fleet-percentile-selectors'),
+    ).toBeInTheDocument()
+  })
+
+  it('seeds the fleet percentile card from optional car1 / car2 props', () => {
+    const car1 = cars.find((car) => car.id === 'toyota-hilux')!
+    const car2 = cars.find((car) => car.id === 'vw-polo')!
+    render(
+      <DimensionRankings
+        onUseAsCar1={vi.fn()}
+        onUseAsCar2={vi.fn()}
+        car1={car1}
+        car2={car2}
+      />,
+    )
+
+    const labels = screen.getByTestId('fleet-percentile-pair-labels')
+    expect(labels).toHaveTextContent(/Hilux/i)
+    expect(labels).toHaveTextContent(/Polo/i)
+    expect(
+      screen.queryByTestId('fleet-percentile-selectors'),
+    ).not.toBeInTheDocument()
+  })
 })
