@@ -40,6 +40,7 @@ describe('App', () => {
     expect(screen.getByTestId('comparison-canvas')).toBeInTheDocument()
     expect(screen.getByTestId('reference-photo-strip')).toBeInTheDocument()
     expect(screen.getByTestId('specs-table')).toBeInTheDocument()
+    expect(screen.getByTestId('trunk-and-agility-card')).toBeInTheDocument()
     expect(screen.getByTestId('similar-cars-section')).toBeInTheDocument()
     expect(screen.getByTestId('garage-fit-checker')).toBeInTheDocument()
     const canvas = screen.getByTestId('comparison-canvas')
