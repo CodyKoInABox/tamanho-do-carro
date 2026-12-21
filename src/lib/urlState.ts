@@ -1,6 +1,7 @@
 import { cars } from '../data/cars'
 import { comparisonPresets, DEFAULT_LINEUP_CAR_IDS } from '../data/presets'
 import { resolveCarById } from './customCars'
+import { DEFAULT_BR_PARKING_SPOT } from './dimensions'
 import {
   LINEUP_MAX_CARS,
   LINEUP_MIN_CARS,
@@ -11,7 +12,7 @@ import type { CarView } from './carGraphic'
 export type ComparisonMode = 'overlay' | 'side-by-side'
 
 /** Active top-level app tab, mirrored in `?tab=`. */
-export type AppTab = 'comparar' | 'linha' | 'catalogo'
+export type AppTab = 'comparar' | 'linha' | 'catalogo' | 'garagem'
 
 /**
  * Lineup layout as stored in the URL (`llayout`).
@@ -34,15 +35,34 @@ export interface LineupUrlState {
   layout: LineupLayoutParam
 }
 
+/**
+ * Shareable garage / parking-bay dimensions (`gl`, `gw`, `gh`, `fold`).
+ * Values are millimeters. `heightMm: null` means “ignore roof height”.
+ */
+export interface GarageUrlState {
+  lengthMm: number
+  widthMm: number
+  heightMm: number | null
+  foldMirrors: boolean
+}
+
 export interface AppUrlState {
   tab: AppTab
   comparison: ComparisonUrlState
   lineup: LineupUrlState
+  garage: GarageUrlState
 }
+
+/** Inclusive millimeter bounds for garage query params. */
+export const GARAGE_URL_BOUNDS = {
+  lengthMm: { min: 2500, max: 15000 },
+  widthMm: { min: 1500, max: 8000 },
+  heightMm: { min: 1500, max: 6000 },
+} as const
 
 const VIEWS: readonly CarView[] = ['side', 'front', 'rear', 'top']
 const MODES: readonly ComparisonMode[] = ['overlay', 'side-by-side']
-const TABS: readonly AppTab[] = ['comparar', 'linha', 'catalogo']
+const TABS: readonly AppTab[] = ['comparar', 'linha', 'catalogo', 'garagem']
 const LINEUP_LAYOUTS: readonly LineupLayoutParam[] = ['row', 'stacked']
 
 function defaultPresetIds(): [string, string] {
@@ -70,12 +90,23 @@ export function getDefaultLineupState(): LineupUrlState {
   }
 }
 
+/** Default garage bay (vaga padrão) with mirrors open. */
+export function getDefaultGarageState(): GarageUrlState {
+  return {
+    lengthMm: DEFAULT_BR_PARKING_SPOT.lengthMm,
+    widthMm: DEFAULT_BR_PARKING_SPOT.widthMm,
+    heightMm: DEFAULT_BR_PARKING_SPOT.heightMm,
+    foldMirrors: false,
+  }
+}
+
 /** Full app URL defaults: Comparar tab + default comparison + default lineup. */
 export function getDefaultAppState(): AppUrlState {
   return {
     tab: 'comparar',
     comparison: getDefaultComparisonState(),
     lineup: getDefaultLineupState(),
+    garage: getDefaultGarageState(),
   }
 }
 
@@ -184,7 +215,78 @@ export function parseLineupState(
 }
 
 /**
- * Parse the full app URL state (tab + comparison + lineup).
+ * Clamp a positive integer mm value into inclusive bounds.
+ * Returns `fallback` when the raw value is missing, non-numeric, or out of range.
+ */
+export function parseBoundedMm(
+  raw: string | null,
+  bounds: { readonly min: number; readonly max: number },
+  fallback: number,
+): number {
+  if (raw === null || raw.trim() === '') return fallback
+  const value = Number(raw)
+  if (!Number.isFinite(value) || !Number.isInteger(value)) return fallback
+  if (value < bounds.min || value > bounds.max) return fallback
+  return value
+}
+
+/**
+ * Parse garage bay params (`gl`, `gw`, `gh`, `fold`) with bounds validation.
+ * Invalid / out-of-range values fall back per-field to the default vaga padrão.
+ * An explicit empty `gh=` (or `gh=0`) disables roof-height checking (`heightMm: null`).
+ */
+export function parseGarageState(
+  search: string | URLSearchParams = '',
+): GarageUrlState {
+  const defaults = getDefaultGarageState()
+  const params =
+    typeof search === 'string' ? new URLSearchParams(search) : search
+
+  const lengthMm = parseBoundedMm(
+    params.get('gl'),
+    GARAGE_URL_BOUNDS.lengthMm,
+    defaults.lengthMm,
+  )
+  const widthMm = parseBoundedMm(
+    params.get('gw'),
+    GARAGE_URL_BOUNDS.widthMm,
+    defaults.widthMm,
+  )
+
+  let heightMm: number | null = defaults.heightMm
+  if (params.has('gh')) {
+    const raw = params.get('gh')
+    if (raw === null || raw.trim() === '' || raw.trim() === '0') {
+      heightMm = null
+    } else {
+      heightMm = parseBoundedMm(raw, GARAGE_URL_BOUNDS.heightMm, defaults.heightMm!)
+    }
+  }
+
+  const foldRaw = params.get('fold')
+  const foldMirrors = foldRaw === '1' || foldRaw === 'true'
+
+  return { lengthMm, widthMm, heightMm, foldMirrors }
+}
+
+/** Serialize garage bay state (`gl`, `gw`, `gh`, `fold`) without a leading `?`. */
+export function serializeGarageState(state: GarageUrlState): string {
+  const params = new URLSearchParams()
+  params.set('gl', String(state.lengthMm))
+  params.set('gw', String(state.widthMm))
+  if (state.heightMm === null) {
+    params.set('gh', '0')
+  } else {
+    params.set('gh', String(state.heightMm))
+  }
+  if (state.foldMirrors) {
+    params.set('fold', '1')
+  }
+  return params.toString()
+}
+
+/**
+ * Parse the full app URL state (tab + comparison + lineup + garage).
  * Existing `?c1=&c2=&view=&mode=` URLs keep working with tab=`comparar`.
  */
 export function parseAppState(
@@ -197,6 +299,7 @@ export function parseAppState(
     tab: parseTab(params.get('tab')),
     comparison: parseComparisonState(params),
     lineup: parseLineupState(params),
+    garage: parseGarageState(params),
   }
 }
 
@@ -224,6 +327,7 @@ export function serializeLineupState(state: LineupUrlState): string {
  * - `comparar` (default): only comparison params — keeps 2-car URLs clean.
  * - `linha`: `tab=linha` + lineup params.
  * - `catalogo`: `tab=catalogo` + comparison params (browse without losing the pair).
+ * - `garagem`: `tab=garagem` + comparison cars + garage bay params.
  */
 export function serializeAppState(state: AppUrlState): string {
   const params = new URLSearchParams()
@@ -240,10 +344,24 @@ export function serializeAppState(state: AppUrlState): string {
     params.set('tab', 'catalogo')
   }
 
+  if (state.tab === 'garagem') {
+    params.set('tab', 'garagem')
+  }
+
   params.set('c1', state.comparison.car1Id)
   params.set('c2', state.comparison.car2Id)
   params.set('view', state.comparison.view)
   params.set('mode', state.comparison.mode)
+
+  if (state.tab === 'garagem') {
+    params.set('gl', String(state.garage.lengthMm))
+    params.set('gw', String(state.garage.widthMm))
+    params.set('gh', state.garage.heightMm === null ? '0' : String(state.garage.heightMm))
+    if (state.garage.foldMirrors) {
+      params.set('fold', '1')
+    }
+  }
+
   return params.toString()
 }
 
@@ -268,6 +386,27 @@ export function buildLineupShareableUrl(
     tab: 'linha',
     comparison: getDefaultComparisonState(),
     lineup: state,
+    garage: getDefaultGarageState(),
+  })
+  const base = origin ? `${origin}${pathname}` : pathname
+  return query ? `${base}?${query}` : base
+}
+
+/**
+ * Build a shareable absolute URL for a garage bay simulation
+ * (`tab=garagem` + car pair + `gl`/`gw`/`gh`/`fold`).
+ */
+export function buildGarageShareableUrl(
+  garage: GarageUrlState,
+  comparison: ComparisonUrlState = getDefaultComparisonState(),
+  origin = typeof window !== 'undefined' ? window.location.origin : '',
+  pathname = typeof window !== 'undefined' ? window.location.pathname : '/',
+): string {
+  const query = serializeAppState({
+    tab: 'garagem',
+    comparison,
+    lineup: getDefaultLineupState(),
+    garage,
   })
   const base = origin ? `${origin}${pathname}` : pathname
   return query ? `${base}?${query}` : base
@@ -314,6 +453,7 @@ export function lineupLayoutToParam(
 export function appTabToMode(tab: AppTab): 'compare' | 'lineup' | 'explore' {
   if (tab === 'linha') return 'lineup'
   if (tab === 'catalogo') return 'explore'
+  // `garagem` deep-links into the compare shell (garage checker section).
   return 'compare'
 }
 
