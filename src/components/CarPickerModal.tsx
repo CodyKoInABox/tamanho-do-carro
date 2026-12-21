@@ -21,7 +21,10 @@ export interface CarPickerModalProps {
   open: boolean
   title: string
   selectedId?: string
+  /** Single id to hide from results (pair comparison). */
   excludeId?: string
+  /** Multiple ids to hide (multi-car lineup). Merged with `excludeId`. */
+  excludeIds?: readonly string[]
   onClose: () => void
   onSelect: (carId: string) => void
 }
@@ -42,6 +45,7 @@ export function CarPickerModal({
   title,
   selectedId,
   excludeId,
+  excludeIds,
   onClose,
   onSelect,
 }: CarPickerModalProps) {
@@ -60,6 +64,13 @@ export function CarPickerModal({
 
   const brands = useMemo(() => listBrands(cars), [])
 
+  const blockedIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (excludeId) ids.add(excludeId)
+    for (const id of excludeIds ?? []) ids.add(id)
+    return ids
+  }, [excludeId, excludeIds])
+
   const results = useMemo(() => {
     return searchCars(cars, {
       query,
@@ -71,8 +82,8 @@ export function CarPickerModal({
       },
       sortBy,
       sortDirection: sortBy === 'name' ? 'asc' : 'desc',
-    }).filter((car) => car.id !== excludeId)
-  }, [query, brand, bodyType, powertrain, missingOnly, sortBy, excludeId])
+    }).filter((car) => !blockedIds.has(car.id))
+  }, [query, brand, bodyType, powertrain, missingOnly, sortBy, blockedIds])
 
   const hasActiveFilters =
     Boolean(query.trim()) ||
