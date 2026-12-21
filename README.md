@@ -29,6 +29,8 @@ O catálogo curado em `src/data/cars.ts` cobre **100+ modelos** do mercado brasi
 - [x] Tema claro/escuro e SEO
 - [x] Deploy no GitHub Pages
 - [x] Pipeline de fotos recortadas em escala real + fallback de silhueta
+- [x] Silhuetas SVG proporcionais (entre-eixos / vão livre + arquétipos de carroceria)
+- [x] Toggle Visual Auto / Silhueta + atribuição de foto
 - [x] Download da comparação (`Baixar PNG` / SVG)
 - [x] Guia de contribuição em português
 - [x] Minha Garagem (favoritos + histórico recente no localStorage)

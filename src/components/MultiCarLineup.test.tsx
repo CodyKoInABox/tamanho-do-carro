@@ -304,6 +304,67 @@ describe('App lineup tab', () => {
     ).toBeInTheDocument()
   })
 
+  it('hides the Visual toggle when no lineup car has a cutout photo', () => {
+    render(<MultiCarLineup carIds={[dolphinMini.id, yuanPro.id]} />)
+    expect(screen.queryByRole('group', { name: 'Visual' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByTestId('lineup-photo-attribution'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('toggles Auto / Silhueta and photo attribution when a cutout is configured', async () => {
+    const user = userEvent.setup()
+    const originalSide = dolphinMini.visual.sideImageUrl
+    const originalAttribution = dolphinMini.visual.photoAttribution
+    const originalLicense = dolphinMini.visual.photoLicense
+    const originalSource = dolphinMini.visual.photoSourceUrl
+    dolphinMini.visual.sideImageUrl = 'https://example.com/dolphin-side.png'
+    dolphinMini.visual.photoAttribution = 'Acervo demo'
+    dolphinMini.visual.photoLicense = 'CC0-1.0'
+    dolphinMini.visual.photoSourceUrl = 'https://example.com/dolphin'
+
+    try {
+      const { container } = render(
+        <MultiCarLineup carIds={[dolphinMini.id, yuanPro.id]} />,
+      )
+
+      const visualGroup = screen.getByRole('group', { name: 'Visual' })
+      expect(screen.getByTestId('lineup-stage')).toHaveAttribute(
+        'data-visual',
+        'auto',
+      )
+      expect(
+        container.querySelector('img[data-render-mode="photo"]'),
+      ).not.toBeNull()
+      expect(screen.getByTestId('lineup-photo-attribution')).toHaveTextContent(
+        /Acervo demo/,
+      )
+      expect(
+        screen.getByRole('link', { name: 'Acervo demo' }),
+      ).toHaveAttribute('href', 'https://example.com/dolphin')
+
+      await user.click(
+        within(visualGroup).getByRole('button', { name: 'Silhueta' }),
+      )
+      expect(screen.getByTestId('lineup-stage')).toHaveAttribute(
+        'data-visual',
+        'silhouette',
+      )
+      expect(container.querySelector('img[data-render-mode="photo"]')).toBeNull()
+      expect(
+        container.querySelector('svg[data-render-mode="silhouette"]'),
+      ).not.toBeNull()
+      expect(
+        screen.queryByTestId('lineup-photo-attribution'),
+      ).not.toBeInTheDocument()
+    } finally {
+      dolphinMini.visual.sideImageUrl = originalSide
+      dolphinMini.visual.photoAttribution = originalAttribution
+      dolphinMini.visual.photoLicense = originalLicense
+      dolphinMini.visual.photoSourceUrl = originalSource
+    }
+  })
+
   it('copies a lineup share link and exports PNG from the Linha tab', async () => {
     const user = userEvent.setup()
     const writeText = vi.fn().mockResolvedValue(undefined)
