@@ -74,6 +74,27 @@ export const comparisonPresets: ComparisonPreset[] = [
       'Picapes médias “lifestyle”: a Maverick híbrida contra a Rampage da RAM.',
     carIds: ['ford-maverick', 'ram-rampage'],
   },
+  {
+    id: 'gol-g8-vs-dolphin-mini',
+    title: 'Do hatch popular ao BYD',
+    description:
+      'O Gol G8, referência de trade-in no Brasil, frente ao Dolphin Mini elétrico.',
+    carIds: ['vw-gol-g8', 'byd-dolphin-mini'],
+  },
+  {
+    id: 'suvs-chineses-br',
+    title: 'SUVs chineses no Brasil',
+    description:
+      'Dois SUVs chineses que disputam o mercado brasileiro: Sealion 7 elétrico e Wey 07 PHEV.',
+    carIds: ['byd-sealion-7', 'gwm-wey-07'],
+  },
+  {
+    id: 'ecosport-vs-omoda-e5',
+    title: 'Do EcoSport ao SUV elétrico',
+    description:
+      'O EcoSport 2ª geração, clássico do trade-in, comparado ao Omoda E5 100% elétrico.',
+    carIds: ['ford-ecosport', 'omoda-e5'],
+  },
 ]
 
 /** Default 4-car Brazilian lineup shown when opening “Linha (até 4)”. */

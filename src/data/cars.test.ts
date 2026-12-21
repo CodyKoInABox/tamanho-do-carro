@@ -22,9 +22,11 @@ const POWERTRAINS = new Set([
 ])
 
 describe('Brazilian car catalog integrity', () => {
-  it('contains a curated set of Brazilian market models', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(75)
-    expect(cars.length).toBeLessThanOrEqual(90)
+  it('contains at least 100 unique Brazilian market models', () => {
+    expect(cars.length).toBeGreaterThanOrEqual(100)
+    const ids = cars.map((car) => car.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(new Set(ids).size).toBeGreaterThanOrEqual(100)
   })
 
   it('has unique slug ids', () => {
@@ -186,6 +188,34 @@ describe('Brazilian car catalog integrity', () => {
       'renault-duster',
       'ford-maverick',
       'ford-territory',
+      'byd-sealion-7',
+      'gwm-wey-07',
+      'omoda-e5',
+      'omoda-7',
+      'jaecoo-5',
+      'jaecoo-8',
+      'kia-ev5',
+      'kia-niro',
+      'kia-sportage',
+      'chevrolet-equinox-ev',
+      'chevrolet-blazer-ev',
+      'chevrolet-spark-euv',
+      'renault-boreal',
+      'gac-aion-y',
+      'gac-hyptec-ht',
+      'neta-aya',
+      'neta-x',
+      'vw-gol-g6',
+      'vw-gol-g8',
+      'vw-fox',
+      'fiat-uno-vivace',
+      'fiat-palio',
+      'honda-fit',
+      'ford-ecosport',
+      'ford-ka',
+      'toyota-etios-hatch',
+      'chevrolet-celta',
+      'hyundai-hb20-gen1',
     ]
 
     for (const id of requiredIds) {
@@ -216,5 +246,18 @@ describe('comparison presets', () => {
   it('has unique preset ids and titles', () => {
     const ids = comparisonPresets.map((preset) => preset.id)
     expect(new Set(ids).size).toBe(ids.length)
+    const titles = comparisonPresets.map((preset) => preset.title)
+    expect(new Set(titles).size).toBe(titles.length)
+  })
+
+  it('includes Brazilian trade-in and Chinese SUV comparison presets', () => {
+    const ids = comparisonPresets.map((preset) => preset.id)
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'gol-g8-vs-dolphin-mini',
+        'suvs-chineses-br',
+        'ecosport-vs-omoda-e5',
+      ]),
+    )
   })
 })
