@@ -1,7 +1,12 @@
-import { ArrowLeftRight, BringToFront } from 'lucide-react'
+import { ArrowLeftRight, BringToFront, Download } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { getCarGraphicSizePx, type CarView } from '../lib/carGraphic'
+import {
+  getCarGraphicSizePx,
+  hasPhotoForView,
+  type CarView,
+} from '../lib/carGraphic'
 import { pixelsPerMm } from '../lib/dimensions'
+import { downloadComparisonImage } from '../lib/exportComparisonImage'
 import { formatCmLabel, formatDeltaBadge } from '../lib/format'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
@@ -224,6 +229,60 @@ function overlayOffsetPx(
   return (maxWidthPx - carWidthPx) / 2
 }
 
+function ScaleSourceBadge({
+  car,
+  view,
+}: {
+  car: CarModel
+  view: CarView
+}) {
+  const photo = hasPhotoForView(car, view)
+  const attribution = car.visual.photoAttribution
+  const sourceUrl = car.visual.photoSourceUrl
+
+  if (!photo) {
+    return (
+      <p
+        className="text-[11px] text-[var(--color-muted)]"
+        data-testid="scale-source-badge"
+        data-source="silhouette"
+      >
+        <span>Silhueta proporcional em escala</span>
+      </p>
+    )
+  }
+
+  return (
+    <p
+      className="text-[11px] text-[var(--color-muted)]"
+      data-testid="scale-source-badge"
+      data-source="photo"
+    >
+      <span>Foto real em escala</span>
+      {attribution ? (
+        <>
+          <span aria-hidden="true"> · </span>
+          {sourceUrl ? (
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline decoration-dotted underline-offset-2 hover:text-[var(--color-ink)]"
+            >
+              {attribution}
+            </a>
+          ) : (
+            <span>{attribution}</span>
+          )}
+        </>
+      ) : null}
+      {car.visual.photoLicense ? (
+        <span className="opacity-80"> · {car.visual.photoLicense}</span>
+      ) : null}
+    </p>
+  )
+}
+
 /**
  * Carsized-inspired true-to-scale comparison canvas with overlay / side-by-side
  * modes, view switcher, dimension callouts, and metric scale bar.
@@ -254,6 +313,8 @@ export function ComparisonCanvas({
   const [alignment, setAlignment] = useState<OverlayAlignment>('rear')
   const [opacity, setOpacity] = useState(0.55)
   const [frontCar, setFrontCar] = useState<1 | 2>(2)
+  const [exporting, setExporting] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
 
   const stageRef = useRef<HTMLDivElement>(null)
   const [stageWidth, setStageWidth] = useState(720)
@@ -305,6 +366,24 @@ export function ComparisonCanvas({
           { car: car2, index: 2, color: CAR2_COLOR },
         ]
 
+  async function handleDownload() {
+    if (exporting) return
+    setExporting(true)
+    try {
+      const format = await downloadComparisonImage({
+        car1,
+        car2,
+        view,
+        mode,
+        car1Color: CAR1_COLOR,
+        car2Color: CAR2_COLOR,
+      })
+      setExportFormat(format)
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <section
       className={className}
@@ -327,6 +406,20 @@ export function ComparisonCanvas({
             value={mode}
             onChange={setMode}
           />
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
+            onClick={() => {
+              void handleDownload()
+            }}
+            disabled={exporting}
+            data-testid="download-comparison"
+            data-export-format={exportFormat ?? undefined}
+            aria-label="Baixar imagem da comparação"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            {exporting ? 'Gerando…' : 'Baixar PNG'}
+          </button>
         </div>
 
         {mode === 'overlay' && (
@@ -487,6 +580,28 @@ export function ComparisonCanvas({
                 <span className="font-medium tabular-nums">1 m</span>
               </div>
             )}
+          </div>
+        </div>
+
+        <div
+          className="grid gap-2 sm:grid-cols-2"
+          data-testid="scale-source-row"
+        >
+          <div className="flex items-start gap-2">
+            <span
+              className="mt-1 size-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: CAR1_COLOR }}
+              aria-hidden="true"
+            />
+            <ScaleSourceBadge car={car1} view={view} />
+          </div>
+          <div className="flex items-start gap-2">
+            <span
+              className="mt-1 size-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: CAR2_COLOR }}
+              aria-hidden="true"
+            />
+            <ScaleSourceBadge car={car2} view={view} />
           </div>
         </div>
 

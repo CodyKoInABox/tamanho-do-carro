@@ -1,11 +1,25 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCarById } from '../data/cars'
 import { getCarGraphicSizePx } from '../lib/carGraphic'
 import { pixelsPerMm } from '../lib/dimensions'
 import { formatCmLabel, formatDeltaBadge } from '../lib/format'
 import { ComparisonCanvas } from './ComparisonCanvas'
+
+const downloadComparisonImage = vi.hoisted(() =>
+  vi.fn(async () => 'png' as const),
+)
+
+vi.mock('../lib/exportComparisonImage', async () => {
+  const actual = await vi.importActual<
+    typeof import('../lib/exportComparisonImage')
+  >('../lib/exportComparisonImage')
+  return {
+    ...actual,
+    downloadComparisonImage,
+  }
+})
 
 const dolphinMini = getCarById('byd-dolphin-mini')!
 const kwid = getCarById('renault-kwid')!
@@ -19,6 +33,11 @@ describe('format helpers', () => {
 })
 
 describe('ComparisonCanvas', () => {
+  beforeEach(() => {
+    downloadComparisonImage.mockClear()
+    downloadComparisonImage.mockResolvedValue('png')
+  })
+
   it('switches between Lateral, Frontal and Traseira views', async () => {
     const user = userEvent.setup()
     render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
@@ -121,5 +140,54 @@ describe('ComparisonCanvas', () => {
     expect(a.widthPx).toBeGreaterThan(b.widthPx)
     expect(a.heightPx).toBeGreaterThan(0)
     expect(b.heightPx).toBeGreaterThan(0)
+  })
+
+  it('shows silhouette scale badges by default and photo badges when cutouts exist', () => {
+    const first = render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+    const badges = screen.getAllByTestId('scale-source-badge')
+    expect(badges).toHaveLength(2)
+    expect(badges[0]).toHaveTextContent('Silhueta proporcional em escala')
+    expect(badges[1]).toHaveTextContent('Silhueta proporcional em escala')
+    first.unmount()
+
+    const carWithPhoto = {
+      ...kwid,
+      visual: {
+        ...kwid.visual,
+        sideImageUrl: 'cars/renault-kwid/side.webp',
+        photoAttribution: 'Acervo demo',
+        photoLicense: 'CC0-1.0',
+        photoSourceUrl: 'https://example.com/kwid',
+      },
+    }
+    render(<ComparisonCanvas car1={dolphinMini} car2={carWithPhoto} />)
+    const photoBadges = screen
+      .getAllByTestId('scale-source-badge')
+      .filter((node) => node.getAttribute('data-source') === 'photo')
+    expect(photoBadges).toHaveLength(1)
+    expect(photoBadges[0]).toHaveTextContent(/Foto real em escala/)
+    expect(screen.getByRole('link', { name: 'Acervo demo' })).toHaveAttribute(
+      'href',
+      'https://example.com/kwid',
+    )
+  })
+
+  it('exposes a Baixar PNG control that exports the comparison image', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const button = screen.getByTestId('download-comparison')
+    expect(button).toHaveTextContent('Baixar PNG')
+    await user.click(button)
+
+    expect(downloadComparisonImage).toHaveBeenCalledTimes(1)
+    expect(downloadComparisonImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        car1: dolphinMini,
+        car2: kwid,
+        view: 'side',
+        mode: 'overlay',
+      }),
+    )
   })
 })
