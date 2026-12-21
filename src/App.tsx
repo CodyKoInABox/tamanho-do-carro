@@ -2,6 +2,7 @@ import { CarFront, Keyboard, Moon, Sun } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CarSelectorBar } from './components/CarSelectorBar'
 import { CatalogExplorer } from './components/CatalogExplorer'
+import { ClearanceSimulatorCard } from './components/ClearanceSimulatorCard'
 import {
   ComparisonCanvas,
   type ComparisonMode,
@@ -605,6 +606,7 @@ function App() {
                 <div className="mt-2 flex flex-col gap-8">
                   <SpecsTable car1={pair[0]} car2={pair[1]} />
                   <TrunkAndAgilityCard car1={pair[0]} car2={pair[1]} />
+                  <ClearanceSimulatorCard car1={pair[0]} car2={pair[1]} />
                   <SimilarCarsSection
                     car1={pair[0]}
                     car2={pair[1]}
