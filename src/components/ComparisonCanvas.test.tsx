@@ -38,7 +38,7 @@ describe('ComparisonCanvas', () => {
     downloadComparisonImage.mockResolvedValue('png')
   })
 
-  it('switches between Lateral, Frontal and Traseira views', async () => {
+  it('switches between Lateral, Frontal, Traseira and Superior views', async () => {
     const user = userEvent.setup()
     render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
 
@@ -54,8 +54,47 @@ describe('ComparisonCanvas', () => {
     )
     expect(stage).toHaveAttribute('data-view', 'rear')
 
+    await user.click(
+      within(viewGroup).getByRole('button', { name: 'Superior' }),
+    )
+    expect(stage).toHaveAttribute('data-view', 'top')
+
     await user.click(within(viewGroup).getByRole('button', { name: 'Lateral' }))
     expect(stage).toHaveAttribute('data-view', 'side')
+  })
+
+  it('shows footprint callouts and toggles the Vaga padrão overlay in Superior view', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const parkingToggle = screen.getByTestId('toggle-parking-spot')
+    expect(parkingToggle).toBeDisabled()
+    expect(screen.queryByTestId('parking-spot-overlay')).not.toBeInTheDocument()
+
+    const viewGroup = screen.getByRole('group', { name: 'Vista' })
+    await user.click(
+      within(viewGroup).getByRole('button', { name: 'Superior' }),
+    )
+
+    const stage = screen.getByTestId('comparison-stage')
+    expect(stage).toHaveAttribute('data-view', 'top')
+    expect(stage).toHaveAttribute('data-parking', 'false')
+
+    const callouts = screen.getByTestId('dimension-callouts')
+    expect(callouts).toHaveAttribute('data-view', 'top')
+    expect(callouts).toHaveTextContent('Área ocupada')
+    expect(callouts).toHaveTextContent('Largura (sem retrovisores)')
+    expect(callouts).toHaveTextContent('Comprimento')
+
+    expect(parkingToggle).not.toBeDisabled()
+    await user.click(parkingToggle)
+    expect(stage).toHaveAttribute('data-parking', 'true')
+    expect(screen.getByTestId('parking-spot-overlay')).toBeInTheDocument()
+    expect(parkingToggle).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(parkingToggle)
+    expect(stage).toHaveAttribute('data-parking', 'false')
+    expect(screen.queryByTestId('parking-spot-overlay')).not.toBeInTheDocument()
   })
 
 

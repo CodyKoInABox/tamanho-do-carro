@@ -71,6 +71,35 @@ describe('exportComparisonImage', () => {
     expect(svg).not.toContain('export-wheelbase-clearance')
   })
 
+  it('exports Superior view with footprint callouts and optional parking bay', () => {
+    const svg = buildComparisonExportSvg({
+      car1: dolphinMini,
+      car2: kwid,
+      view: 'top',
+      mode: 'overlay',
+      showParkingSpot: true,
+    })
+
+    expect(svg).toContain('Vista Superior')
+    expect(svg).toContain('Área:')
+    expect(svg).toContain('Largura (sem):')
+    expect(svg).toContain('export-parking-spot')
+    expect(svg).toContain('Vaga 2,50 × 5,00 m')
+    expect(comparisonExportBasename(dolphinMini.id, kwid.id, 'top')).toBe(
+      'byd-dolphin-mini-vs-renault-kwid-top',
+    )
+  })
+
+  it('omits the parking bay outside Superior view even when requested', () => {
+    const svg = buildComparisonExportSvg({
+      car1: dolphinMini,
+      car2: kwid,
+      view: 'side',
+      showParkingSpot: true,
+    })
+    expect(svg).not.toContain('export-parking-spot')
+  })
+
   it('falls back to SVG download when canvas PNG export is unavailable', async () => {
     const createObjectURL = vi.fn((blob: Blob) => {
       expect(blob.type).toContain('image/svg+xml')

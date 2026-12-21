@@ -130,6 +130,11 @@ describe('MultiCarLineup', () => {
     expect(stage).toHaveAttribute('data-view', 'rear')
 
     await user.click(
+      within(viewGroup).getByRole('button', { name: 'Superior' }),
+    )
+    expect(stage).toHaveAttribute('data-view', 'top')
+
+    await user.click(
       screen.getByRole('button', {
         name: 'Empilhado alinhado pela traseira',
       }),
