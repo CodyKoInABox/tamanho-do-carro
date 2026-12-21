@@ -377,66 +377,112 @@ describe('ComparisonCanvas', () => {
     ).toBeInTheDocument()
   })
 
-  it('toggles the Pessoa silhouette and switches 1,60 m / 1,75 m / 1,90 m heights', async () => {
+  it('defaults Referência to Sem ref. and switches person / moto / bike silhouettes', async () => {
     const user = userEvent.setup()
     render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
 
-    expect(screen.queryByTestId('human-scale-reference')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('human-height-selector')).not.toBeInTheDocument()
+    expect(screen.getByTestId('scale-reference-toolbar')).toBeInTheDocument()
+    expect(screen.queryByTestId('scale-reference-graphic')).not.toBeInTheDocument()
 
-    await user.click(screen.getByTestId('toggle-human-scale'))
-    expect(screen.getByTestId('toggle-human-scale')).toHaveAttribute(
-      'aria-pressed',
-      'true',
+    const referenceGroup = screen.getByRole('group', {
+      name: 'Referência em escala',
+    })
+    expect(
+      within(referenceGroup).getByRole('button', { name: 'Sem ref.' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(
+      within(referenceGroup).getByRole('button', { name: 'Pessoa 1,75 m' }),
+    )
+    const graphic = screen.getByTestId('scale-reference-graphic')
+    expect(graphic).toHaveAttribute('data-reference-id', 'person-175')
+    expect(graphic).toHaveAttribute('data-view', 'side')
+    expect(screen.getByTestId('scale-reference-label')).toHaveTextContent(
+      '1,75 m',
+    )
+    expect(screen.getByTestId('scale-reference-height-guide')).toBeInTheDocument()
+
+    await user.click(
+      within(referenceGroup).getByRole('button', { name: 'Pessoa 1,60 m' }),
+    )
+    expect(graphic).toHaveAttribute('data-reference-id', 'person-160')
+    expect(screen.getByTestId('scale-reference-label')).toHaveTextContent(
+      '1,60 m',
     )
 
-    const human = screen.getByTestId('human-scale-reference')
-    expect(human).toHaveAttribute('data-height-mm', '1750')
-    expect(screen.getByTestId('human-height-label')).toHaveTextContent('1,75 m')
-    expect(screen.getByTestId('human-height-selector')).toBeInTheDocument()
+    await user.click(
+      within(referenceGroup).getByRole('button', { name: 'Moto CG 160' }),
+    )
+    expect(graphic).toHaveAttribute('data-reference-id', 'moto-cg160')
+    expect(screen.getByTestId('scale-reference-label')).toHaveTextContent(
+      '2,03 m',
+    )
 
-    await user.click(screen.getByRole('button', { name: '1,60 m' }))
-    expect(human).toHaveAttribute('data-height-mm', '1600')
-    expect(screen.getByTestId('human-height-label')).toHaveTextContent('1,60 m')
+    await user.click(
+      within(referenceGroup).getByRole('button', { name: 'Bicicleta' }),
+    )
+    expect(graphic).toHaveAttribute('data-reference-id', 'bicycle')
+    expect(screen.getByTestId('scale-reference-label')).toHaveTextContent(
+      '1,75 m',
+    )
 
-    await user.click(screen.getByRole('button', { name: '1,90 m' }))
-    expect(human).toHaveAttribute('data-height-mm', '1900')
-    expect(screen.getByTestId('human-height-label')).toHaveTextContent('1,90 m')
-
-    await user.click(screen.getByRole('button', { name: '1,75 m' }))
-    expect(human).toHaveAttribute('data-height-mm', '1750')
-
-    await user.click(screen.getByTestId('toggle-human-scale'))
-    expect(screen.queryByTestId('human-scale-reference')).not.toBeInTheDocument()
+    await user.click(
+      within(referenceGroup).getByRole('button', { name: 'Sem ref.' }),
+    )
+    expect(screen.queryByTestId('scale-reference-graphic')).not.toBeInTheDocument()
   })
 
-  it('shows the human silhouette in Frontal, Traseira and Lado a lado modes', async () => {
+  it('keeps the scale reference in Frontal, Traseira, Superior and Lado a lado', async () => {
     const user = userEvent.setup()
     render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
 
-    await user.click(screen.getByTestId('toggle-human-scale'))
-    expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
+    const referenceGroup = screen.getByRole('group', {
+      name: 'Referência em escala',
+    })
+    await user.click(
+      within(referenceGroup).getByRole('button', { name: 'Pessoa 1,75 m' }),
+    )
+    expect(screen.getByTestId('scale-reference-graphic')).toHaveAttribute(
+      'data-view',
+      'side',
+    )
 
     const viewGroup = screen.getByRole('group', { name: 'Vista' })
     await user.click(within(viewGroup).getByRole('button', { name: 'Frontal' }))
-    expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
+    expect(screen.getByTestId('scale-reference-graphic')).toHaveAttribute(
+      'data-view',
+      'front',
+    )
 
     await user.click(
       within(viewGroup).getByRole('button', { name: 'Traseira' }),
     )
-    expect(screen.getByTestId('human-scale-reference')).toBeInTheDocument()
+    expect(screen.getByTestId('scale-reference-graphic')).toHaveAttribute(
+      'data-view',
+      'rear',
+    )
 
+    await user.click(
+      within(viewGroup).getByRole('button', { name: 'Superior' }),
+    )
+    const topGraphic = screen.getByTestId('scale-reference-graphic')
+    expect(topGraphic).toHaveAttribute('data-view', 'top')
+    expect(
+      screen.queryByTestId('scale-reference-height-guide'),
+    ).not.toBeInTheDocument()
+
+    await user.click(within(viewGroup).getByRole('button', { name: 'Lateral' }))
     await user.click(screen.getByRole('button', { name: 'Lado a lado' }))
     const sideBySide = screen.getByTestId('side-by-side-layer')
     expect(sideBySide).toBeInTheDocument()
     expect(
-      within(sideBySide).getByTestId('human-scale-reference'),
+      within(sideBySide).getByTestId('scale-reference-graphic'),
     ).toBeInTheDocument()
-    // Person leads on the left so it stays visible at the default scroll origin.
+    // Reference leads on the left so it stays visible at the default scroll origin.
     expect(sideBySide.children).toHaveLength(3)
     expect(sideBySide.children[0]).toHaveAttribute(
       'data-testid',
-      'human-scale-reference',
+      'scale-reference-graphic',
     )
   })
 
@@ -471,12 +517,16 @@ describe('ComparisonCanvas', () => {
     expect(screen.getAllByTestId('wheelbase-clearance-overlay')).toHaveLength(2)
   })
 
-  it('exports active overlays when Pessoa and Entre-eixos toggles are on', async () => {
+  it('exports the person overlay when Pessoa 1,60 m and Entre-eixos are on', async () => {
     const user = userEvent.setup()
     render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
 
-    await user.click(screen.getByTestId('toggle-human-scale'))
-    await user.click(screen.getByRole('button', { name: '1,60 m' }))
+    const referenceGroup = screen.getByRole('group', {
+      name: 'Referência em escala',
+    })
+    await user.click(
+      within(referenceGroup).getByRole('button', { name: 'Pessoa 1,60 m' }),
+    )
     await user.click(screen.getByTestId('toggle-wheelbase-clearance'))
     await user.click(screen.getByTestId('download-comparison'))
 
@@ -486,6 +536,26 @@ describe('ComparisonCanvas', () => {
         humanHeightMm: 1600,
         showWheelbaseClearance: true,
         view: 'side',
+      }),
+    )
+  })
+
+  it('does not export a human silhouette for moto or bicycle references', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const referenceGroup = screen.getByRole('group', {
+      name: 'Referência em escala',
+    })
+    await user.click(
+      within(referenceGroup).getByRole('button', { name: 'Moto CG 160' }),
+    )
+    await user.click(screen.getByTestId('download-comparison'))
+
+    expect(downloadComparisonImage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        showHuman: false,
+        humanHeightMm: 1750,
       }),
     )
   })

@@ -5,7 +5,6 @@ import {
   ParkingSquare,
   Ruler,
   Share2,
-  User,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -37,15 +36,17 @@ import {
   formatLinearMm,
 } from '../lib/format'
 import {
-  DEFAULT_HUMAN_HEIGHT_MM,
-  HUMAN_HEIGHT_OPTIONS,
-  HUMAN_LABEL_RESERVE_PX,
-  humanSizePx,
-  type HumanHeightMm,
+  DEFAULT_SCALE_REFERENCE_ID,
+  getScaleReference,
+  SCALE_REFERENCE_LABEL_RESERVE_PX,
+  SCALE_REFERENCE_OPTIONS,
+  scaleReferenceSizePx,
+  scaleReferenceToExportHuman,
+  type ScaleReferenceId,
 } from '../lib/scaleReferences'
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
-import { HumanScaleReference } from './HumanScaleReference'
+import { ScaleReferenceGraphic } from './ScaleReferenceGraphic'
 import { SocialShareModal } from './SocialShareModal'
 import { WheelbaseClearanceOverlay } from './WheelbaseClearanceOverlay'
 
@@ -463,9 +464,8 @@ export function ComparisonCanvas({
   const [manualOffsetMm, setManualOffsetMm] = useState(0)
   const [opacity, setOpacity] = useState(0.55)
   const [frontCar, setFrontCar] = useState<1 | 2>(2)
-  const [showHuman, setShowHuman] = useState(false)
-  const [humanHeightMm, setHumanHeightMm] = useState<HumanHeightMm>(
-    DEFAULT_HUMAN_HEIGHT_MM,
+  const [scaleReferenceId, setScaleReferenceId] = useState<ScaleReferenceId>(
+    DEFAULT_SCALE_REFERENCE_ID,
   )
   const [showWheelbaseClearance, setShowWheelbaseClearance] = useState(false)
   const [showParkingSpot, setShowParkingSpot] = useState(false)
@@ -564,23 +564,30 @@ export function ComparisonCanvas({
   const parkingWidthPx = DEFAULT_BR_PARKING_SPOT.lengthMm * scale
   const parkingHeightPx = DEFAULT_BR_PARKING_SPOT.widthMm * scale
   const meterPx = 1000 * scale
-  const human = humanSizePx(humanHeightMm, scale)
-  const humanGapPx = 16
-  const humanReservePx =
-    showHuman && human.widthPx > 0 ? human.widthPx + humanGapPx : 0
+  const scaleReference = getScaleReference(scaleReferenceId)
+  const showScaleReference = scaleReferenceId !== 'none'
+  const referenceSize = scaleReferenceSizePx(scaleReference, view, scale)
+  const referenceGapPx = 16
+  const referenceReservePx =
+    showScaleReference && referenceSize.widthPx > 0
+      ? referenceSize.widthPx + referenceGapPx
+      : 0
   const sideGapPx = 40
   const sideBySideContentWidth =
     paddingPx * 2 +
     size1.widthPx +
     size2.widthPx +
-    humanReservePx +
-    sideGapPx * (showHuman ? 2 : 1)
+    referenceReservePx +
+    sideGapPx * (showScaleReference ? 2 : 1)
   const showParkingOverlay = view === 'top' && showParkingSpot
   const contentHeightPx = Math.max(
     maxHeightPx,
     showParkingOverlay ? parkingHeightPx : 0,
-    showHuman ? human.heightPx + HUMAN_LABEL_RESERVE_PX : 0,
+    showScaleReference
+      ? referenceSize.heightPx + SCALE_REFERENCE_LABEL_RESERVE_PX
+      : 0,
   )
+  const exportHuman = scaleReferenceToExportHuman(scaleReferenceId)
   const showLateralOverlays = view === 'side' && showWheelbaseClearance
   const overlayStageWidthPx = Math.max(
     horizontalAlignApplies && placement
@@ -613,8 +620,8 @@ export function ComparisonCanvas({
         mode,
         car1Color: CAR1_COLOR,
         car2Color: CAR2_COLOR,
-        showHuman,
-        humanHeightMm,
+        showHuman: exportHuman.showHuman,
+        humanHeightMm: exportHuman.humanHeightMm,
         showWheelbaseClearance: showLateralOverlays,
         showParkingSpot: showParkingOverlay,
       })
@@ -682,48 +689,21 @@ export function ComparisonCanvas({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            className={
-              showHuman
-                ? 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition'
-                : 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]'
-            }
-            aria-pressed={showHuman}
-            onClick={() => setShowHuman((current) => !current)}
-            data-testid="toggle-human-scale"
+          <div
+            className="flex min-w-0 flex-wrap items-center gap-2"
+            data-testid="scale-reference-toolbar"
           >
-            <User className="size-4" aria-hidden="true" />
-            Pessoa
-          </button>
-          {showHuman ? (
-            <fieldset className="min-w-0" name="human-height">
-              <legend className="sr-only">Altura da pessoa</legend>
-              <div
-                className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1"
-                data-testid="human-height-selector"
-              >
-                {HUMAN_HEIGHT_OPTIONS.map((option) => {
-                  const active = option.mm === humanHeightMm
-                  return (
-                    <button
-                      key={option.mm}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setHumanHeightMm(option.mm)}
-                      className={
-                        active
-                          ? 'rounded-lg bg-[var(--color-accent)] px-2.5 py-1.5 text-sm font-semibold text-[var(--color-on-accent)] transition'
-                          : 'rounded-lg px-2.5 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
-                      }
-                    >
-                      {option.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </fieldset>
-          ) : null}
+            <span className="text-sm font-medium text-[var(--color-muted)]">
+              Referência
+            </span>
+            <SegmentedControl
+              legend="Referência em escala"
+              name="scale-reference"
+              options={[...SCALE_REFERENCE_OPTIONS]}
+              value={scaleReferenceId}
+              onChange={setScaleReferenceId}
+            />
+          </div>
           <button
             type="button"
             className={
@@ -891,7 +871,7 @@ export function ComparisonCanvas({
               width:
                 mode === 'side-by-side'
                   ? Math.max(stageWidth, sideBySideContentWidth)
-                  : overlayStageWidthPx + paddingPx * 2 + humanReservePx,
+                  : overlayStageWidthPx + paddingPx * 2 + referenceReservePx,
               minWidth: '100%',
               height: stageHeight,
               paddingLeft: paddingPx,
@@ -911,7 +891,7 @@ export function ComparisonCanvas({
               <div
                 className="absolute"
                 style={{
-                  left: paddingPx + humanReservePx,
+                  left: paddingPx + referenceReservePx,
                   bottom: 36,
                   width: overlayStageWidthPx,
                   height: contentHeightPx,
@@ -943,16 +923,17 @@ export function ComparisonCanvas({
                     </span>
                   </div>
                 ) : null}
-                {showHuman ? (
+                {showScaleReference ? (
                   <div
                     className="absolute bottom-0 transition-[left] duration-300 ease-out"
                     style={{
-                      left: -humanReservePx,
+                      left: -referenceReservePx,
                       zIndex: 3,
                     }}
                   >
-                    <HumanScaleReference
-                      heightMm={humanHeightMm}
+                    <ScaleReferenceGraphic
+                      referenceId={scaleReferenceId}
+                      view={view}
                       scale={scale}
                     />
                   </div>
@@ -1022,13 +1003,17 @@ export function ComparisonCanvas({
                   width:
                     size1.widthPx +
                     size2.widthPx +
-                    humanReservePx +
-                    sideGapPx * (showHuman ? 2 : 1),
+                    referenceReservePx +
+                    sideGapPx * (showScaleReference ? 2 : 1),
                 }}
                 data-testid="side-by-side-layer"
               >
-                {showHuman ? (
-                  <HumanScaleReference heightMm={humanHeightMm} scale={scale} />
+                {showScaleReference ? (
+                  <ScaleReferenceGraphic
+                    referenceId={scaleReferenceId}
+                    view={view}
+                    scale={scale}
+                  />
                 ) : null}
                 <div className="relative flex flex-col items-center gap-2">
                   {showParkingOverlay ? (
