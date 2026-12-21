@@ -1,8 +1,12 @@
-import { CarFront, Keyboard, Moon, Sun } from 'lucide-react'
+import { CarFront, Keyboard, Moon, Search, Sun } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CarSelectorBar } from './components/CarSelectorBar'
 import { CatalogExplorer } from './components/CatalogExplorer'
 import { ClearanceSimulatorCard } from './components/ClearanceSimulatorCard'
+import {
+  CommandPalette,
+  type CommandNavTarget,
+} from './components/CommandPalette'
 import {
   ComparisonCanvas,
   type ComparisonMode,
@@ -126,8 +130,12 @@ function App() {
   const [customPhotoRevision, setCustomPhotoRevision] = useState(0)
   const [calibrateCarId, setCalibrateCarId] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   const [pickerSlot, setPickerSlot] = useState<1 | 2 | null>(null)
   const [garageFocus, setGarageFocus] = useState(initial.tab === 'garagem')
+  const [exploreAnchor, setExploreAnchor] = useState<
+    'catalogo' | 'rankings' | null
+  >(null)
   const [garageUrlState, setGarageUrlState] = useState<GarageUrlState>(
     initial.garage,
   )
@@ -143,6 +151,31 @@ function App() {
     })
     return () => window.cancelAnimationFrame(frame)
   }, [garageFocus])
+
+  useEffect(() => {
+    if (!exploreAnchor || appMode !== 'explore') return
+    const targetId =
+      exploreAnchor === 'rankings' ? 'rankings-titulo' : 'catalogo-titulo'
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .getElementById(targetId)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      setExploreAnchor(null)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [exploreAnchor, appMode])
+
+  // Cmd/Ctrl+K toggles the global command palette (ignored by letter shortcuts).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey)) return
+      if (event.key.toLowerCase() !== 'k') return
+      event.preventDefault()
+      setCommandPaletteOpen((open) => !open)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   const pair = useMemo(() => {
     const resolved = resolvePair(car1Id, car2Id, getById)
@@ -365,9 +398,73 @@ function App() {
     setAppMode('compare')
   }
 
+  function addCarToLineup(carId: string) {
+    setLineupCarIds((current) => {
+      if (current.includes(carId)) return current
+      if (current.length < 4) return [...current, carId]
+      return [...current.slice(0, -1), carId]
+    })
+    setGarageFocus(false)
+    setAppMode('lineup')
+  }
+
+  function handleCommandNavigate(target: CommandNavTarget) {
+    if (target === 'comparar') {
+      setGarageFocus(false)
+      setAppMode('compare')
+      return
+    }
+    if (target === 'linha') {
+      setGarageFocus(false)
+      setAppMode('lineup')
+      return
+    }
+    if (target === 'garagem') {
+      setAppMode('compare')
+      setGarageFocus(true)
+      return
+    }
+    if (target === 'catalogo') {
+      setGarageFocus(false)
+      setExploreAnchor('catalogo')
+      setAppMode('explore')
+      return
+    }
+    setGarageFocus(false)
+    setExploreAnchor('rankings')
+    setAppMode('explore')
+  }
+
+  function handlePaletteSelectCarA(carId: string) {
+    setGarageFocus(false)
+    setCar1Id(carId)
+    rememberComparison(carId, car2Id)
+    setAppMode('compare')
+  }
+
+  function handlePaletteSelectCarB(carId: string) {
+    setGarageFocus(false)
+    setCar2Id(carId)
+    rememberComparison(car1Id, carId)
+    setAppMode('compare')
+  }
+
+  function handlePaletteSwap() {
+    setGarageFocus(false)
+    setAppMode('compare')
+    swapCars()
+  }
+
+  function handlePaletteRandom() {
+    setGarageFocus(false)
+    setAppMode('compare')
+    pickRandom()
+  }
+
   useKeyboardShortcuts({
     helpOpen: shortcutsOpen,
-    otherModalOpen: pickerSlot !== null || calibrateCarId !== null,
+    otherModalOpen:
+      pickerSlot !== null || calibrateCarId !== null || commandPaletteOpen,
     handlers: {
       onViewSide: () => {
         if (appMode === 'lineup') setLineupView('side')
@@ -446,6 +543,26 @@ function App() {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                aria-label="Abrir paleta de comandos"
+                title="Buscar (Ctrl+K)"
+                data-testid="command-palette-trigger"
+                className="inline-flex h-10 max-w-full items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 text-sm text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)] sm:px-3"
+              >
+                <Search
+                  className="size-4 shrink-0"
+                  aria-hidden="true"
+                  strokeWidth={2.25}
+                />
+                <span className="hidden truncate sm:inline">
+                  Buscar (Ctrl+K)
+                </span>
+                <kbd className="inline-flex items-center rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--color-ink)] sm:hidden">
+                  ⌘K
+                </kbd>
+              </button>
               <button
                 type="button"
                 onClick={() => setShortcutsOpen(true)}
@@ -534,15 +651,7 @@ function App() {
               setGarageFocus(false)
               setAppMode('lineup')
             }}
-            onAddToLineup={(carId) => {
-              setLineupCarIds((current) => {
-                if (current.includes(carId)) return current
-                if (current.length < 4) return [...current, carId]
-                return [...current.slice(0, -1), carId]
-              })
-              setGarageFocus(false)
-              setAppMode('lineup')
-            }}
+            onAddToLineup={addCarToLineup}
             savedCarIds={savedCarIds}
             onToggleSaved={handleToggleSaved}
           />
@@ -720,6 +829,22 @@ function App() {
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
       />
+
+      {commandPaletteOpen ? (
+        <CommandPalette
+          open
+          onClose={() => setCommandPaletteOpen(false)}
+          catalog={allCars}
+          theme={theme}
+          onSelectCarA={handlePaletteSelectCarA}
+          onSelectCarB={handlePaletteSelectCarB}
+          onAddToLineup={addCarToLineup}
+          onNavigate={handleCommandNavigate}
+          onSwap={handlePaletteSwap}
+          onRandom={handlePaletteRandom}
+          onToggleTheme={handleToggleTheme}
+        />
+      ) : null}
     </div>
   )
 }
