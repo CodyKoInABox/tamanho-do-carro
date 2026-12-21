@@ -6,6 +6,7 @@ import {
   type CarView,
 } from './carGraphic'
 import { formatCmLabel, formatDeltaBadge } from './format'
+import { lineupColorAt } from './lineupScale'
 import {
   BR_SPEED_BUMP_HEIGHT_MM,
   DEFAULT_HUMAN_HEIGHT_MM,
@@ -409,6 +410,149 @@ export async function downloadComparisonImage(
   )
   const svg = buildComparisonExportSvg(options)
   const widthPx = options.widthPx ?? 1200
+  const png = await svgToPngBlob(svg, widthPx)
+
+  if (png) {
+    triggerDownload(png, `${basename}.png`)
+    return 'png'
+  }
+
+  triggerDownload(
+    new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }),
+    `${basename}.svg`,
+  )
+  return 'svg'
+}
+
+export type LineupExportLayout = 'side-by-side' | 'stacked-rear'
+
+export interface ExportLineupOptions {
+  cars: readonly CarModel[]
+  view: CarView
+  layout?: LineupExportLayout
+  /** Target width of the exported artwork in CSS pixels. */
+  widthPx?: number
+}
+
+/** `<id1>-vs-<id2>-…-<view>` basename without extension. */
+export function lineupExportBasename(
+  carIds: readonly string[],
+  view: CarView,
+): string {
+  return `${carIds.join('-vs-')}-${view}`
+}
+
+/**
+ * Build a self-contained SVG of a 2–4 car true-to-scale lineup for download.
+ */
+export function buildLineupExportSvg({
+  cars,
+  view,
+  layout = 'side-by-side',
+  widthPx = 1400,
+}: ExportLineupOptions): string {
+  if (cars.length === 0) {
+    return [
+      `<?xml version="1.0" encoding="UTF-8"?>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${widthPx}" height="200" viewBox="0 0 ${widthPx} 200">`,
+      `<rect width="100%" height="100%" fill="#f3f6f8" />`,
+      `<text x="24" y="40" font-family="system-ui,sans-serif" font-size="18" fill="#5b6b78">Linha vazia</text>`,
+      `</svg>`,
+    ].join('')
+  }
+
+  const padding = 48
+  const headerH = 56
+  const footerH = 40
+  const gap = 36
+  const labelReserve = 28
+  const sizes = cars.map((car) => graphicSizeMm(car, view))
+  const maxHeightMm = Math.max(...sizes.map((s) => s.heightMm))
+  const maxWidthMm = Math.max(...sizes.map((s) => s.widthMm))
+  const usableWidth = widthPx - padding * 2
+
+  let pxPerMm: number
+  let stageH: number
+  let carsMarkup: string
+
+  if (layout === 'stacked-rear') {
+    const rowGap = 28
+    const rowHeightMm = maxHeightMm
+    pxPerMm = usableWidth / Math.max(maxWidthMm, 1)
+    stageH =
+      cars.length * (rowHeightMm * pxPerMm + rowGap) - rowGap + labelReserve
+    carsMarkup = cars
+      .map((car, index) => {
+        const size = sizes[index]!
+        const w = size.widthMm * pxPerMm
+        const rowTop = headerH + index * (rowHeightMm * pxPerMm + rowGap)
+        const groundY = rowTop + rowHeightMm * pxPerMm
+        const x = padding + (maxWidthMm * pxPerMm - w)
+        const color = lineupColorAt(index)
+        return carBlock(car, view, color, x, groundY, pxPerMm, false)
+      })
+      .join('')
+  } else {
+    const totalWidthMm = sizes.reduce((sum, s) => sum + s.widthMm, 0)
+    const gapBudget = gap * Math.max(cars.length - 1, 0)
+    pxPerMm = (usableWidth - gapBudget) / Math.max(totalWidthMm, 1)
+    stageH = maxHeightMm * pxPerMm + labelReserve
+    const groundY = headerH + maxHeightMm * pxPerMm
+    let x = padding
+    carsMarkup = cars
+      .map((car, index) => {
+        const size = sizes[index]!
+        const w = size.widthMm * pxPerMm
+        const color = lineupColorAt(index)
+        const block = carBlock(car, view, color, x, groundY, pxPerMm, false)
+        x += w + gap
+        return block
+      })
+      .join('')
+  }
+
+  const heightPx = headerH + stageH + footerH + padding * 0.25
+  const groundY =
+    layout === 'stacked-rear'
+      ? headerH + stageH - labelReserve
+      : headerH + maxHeightMm * pxPerMm
+
+  const title = escapeXml(
+    cars.map((car) => `${car.brand} ${car.model}`).join(' · '),
+  )
+  const viewLabel =
+    view === 'side' ? 'Lateral' : view === 'front' ? 'Frontal' : 'Traseira'
+  const layoutLabel =
+    layout === 'stacked-rear' ? 'Empilhado' : 'Lado a lado'
+
+  return [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${widthPx}" height="${heightPx}" viewBox="0 0 ${widthPx} ${heightPx}">`,
+    `<rect width="100%" height="100%" fill="#f3f6f8" />`,
+    `<text x="${padding}" y="36" font-family="system-ui,sans-serif" font-size="20" font-weight="700" fill="#14202b">${title}</text>`,
+    `<text x="${widthPx - padding}" y="36" text-anchor="end" font-family="system-ui,sans-serif" font-size="13" fill="#5b6b78">Vista ${viewLabel} · ${layoutLabel} · escala verdadeira</text>`,
+    layout === 'side-by-side'
+      ? `<line x1="${padding}" y1="${groundY}" x2="${widthPx - padding}" y2="${groundY}" stroke="#d5dee6" stroke-width="2" />`
+      : '',
+    carsMarkup,
+    `<text x="${widthPx - padding}" y="${heightPx - 16}" text-anchor="end" font-family="system-ui,sans-serif" font-size="12" fill="#9aabba">tamanhodocarro</text>`,
+    `</svg>`,
+  ].join('')
+}
+
+/**
+ * Download a multi-car lineup as PNG when canvas export works; otherwise
+ * fall back to a `.svg` file with the same basename.
+ */
+export async function downloadLineupImage(
+  options: ExportLineupOptions,
+): Promise<'png' | 'svg'> {
+  const basename = lineupExportBasename(
+    options.cars.map((car) => car.id),
+    options.view,
+  )
+  const svg = buildLineupExportSvg(options)
+  const widthPx = options.widthPx ?? 1400
   const png = await svgToPngBlob(svg, widthPx)
 
   if (png) {
