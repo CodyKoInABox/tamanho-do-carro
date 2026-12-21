@@ -83,4 +83,13 @@ describe('SpecsTable', () => {
       within(footprintRow).getByTestId('comparison-bars'),
     ).toBeInTheDocument()
   })
+
+  it('inclui o card Banco Traseiro & Cadeirinhas abaixo da tabela', () => {
+    render(<SpecsTable car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.getByTestId('rear-seat-fit-card')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Banco Traseiro & Cadeirinhas' }),
+    ).toBeInTheDocument()
+  })
 })

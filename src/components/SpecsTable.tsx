@@ -15,6 +15,7 @@ import {
 } from '../lib/specsSummary'
 import type { CarModel } from '../types/car'
 import { CAR1_COLOR, CAR2_COLOR } from './ComparisonCanvas'
+import { RearSeatFitCard } from './RearSeatFitCard'
 
 export interface SpecsTableProps {
   car1: CarModel
@@ -227,19 +228,17 @@ export function SpecsTable({ car1, car2, className }: SpecsTableProps) {
     [car1, car2, unit],
   )
 
-  const rootClass = [
-    'rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5',
-    className,
-  ]
+  const wrapperClass = ['flex flex-col gap-6', className]
     .filter(Boolean)
     .join(' ')
 
   return (
-    <section
-      className={rootClass}
-      data-testid="specs-table"
-      aria-labelledby="specs-table-title"
-    >
+    <div className={wrapperClass}>
+      <section
+        className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5"
+        data-testid="specs-table"
+        aria-labelledby="specs-table-title"
+      >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2
@@ -403,6 +402,9 @@ export function SpecsTable({ car1, car2, className }: SpecsTableProps) {
           </tbody>
         </table>
       </div>
-    </section>
+      </section>
+
+      <RearSeatFitCard car1={car1} car2={car2} />
+    </div>
   )
 }
