@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getCarById } from '../data/cars'
 import { SpecsTable } from './SpecsTable'
 
@@ -91,5 +91,25 @@ describe('SpecsTable', () => {
     expect(
       screen.getByRole('heading', { name: 'Banco Traseiro & Cadeirinhas' }),
     ).toBeInTheDocument()
+  })
+
+  it('mostra o botão Imprimir / PDF e chama window.print()', async () => {
+    const user = userEvent.setup()
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+
+    render(<SpecsTable car1={dolphinMini} car2={kwid} />)
+
+    const printButton = screen.getByTestId('print-comparison')
+    expect(printButton).toHaveAccessibleName(
+      'Imprimir ou salvar comparação em PDF',
+    )
+    expect(printButton).toHaveTextContent('Imprimir / PDF')
+    expect(printButton).toHaveClass('no-print')
+    expect(printButton).toHaveClass('print:hidden')
+
+    await user.click(printButton)
+    expect(printSpy).toHaveBeenCalledTimes(1)
+
+    printSpy.mockRestore()
   })
 })

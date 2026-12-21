@@ -1,3 +1,4 @@
+import { Printer } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { diffPercent } from '../lib/dimensions'
 import {
@@ -253,29 +254,41 @@ export function SpecsTable({ car1, car2, className }: SpecsTableProps) {
           </p>
         </div>
 
-        <fieldset data-testid="unit-toggle">
-          <legend className="sr-only">Unidade das dimensões lineares</legend>
-          <div className="inline-flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1">
-            {UNIT_OPTIONS.map((option) => {
-              const active = option.id === unit
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setUnit(option.id)}
-                  className={
-                    active
-                      ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-[var(--color-on-accent)]'
-                      : 'rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
-                  }
-                >
-                  {option.label}
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
+        <div className="flex flex-wrap items-end gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="no-print print:hidden inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
+            data-testid="print-comparison"
+            aria-label="Imprimir ou salvar comparação em PDF"
+          >
+            <Printer className="size-4" aria-hidden="true" />
+            Imprimir / PDF
+          </button>
+          <fieldset data-testid="unit-toggle">
+            <legend className="sr-only">Unidade das dimensões lineares</legend>
+            <div className="inline-flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1">
+              {UNIT_OPTIONS.map((option) => {
+                const active = option.id === unit
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setUnit(option.id)}
+                    className={
+                      active
+                        ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-[var(--color-on-accent)]'
+                        : 'rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
+                    }
+                  >
+                    {option.label}
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+        </div>
       </div>
 
       <aside
