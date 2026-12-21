@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Camera,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -19,6 +20,11 @@ import {
   hasPhotoForView,
   type CarView,
 } from '../lib/carGraphic'
+import {
+  hasLocalCustomPhotoOnCar,
+  mergeCarWithCustomPhotos,
+  toCustomPhotoView,
+} from '../lib/customPhotoStorage'
 import { downloadLineupImage } from '../lib/exportComparisonImage'
 import { formatLinearMm, formatOptionalNumber, type LinearUnit } from '../lib/format'
 import {
@@ -30,6 +36,7 @@ import {
 import type { CarModel } from '../types/car'
 import { CarGraphic } from './CarGraphic'
 import { CarPickerModal } from './CarPickerModal'
+import { PhotoCalibrationModal } from './PhotoCalibrationModal'
 
 export type LineupLayout = 'side-by-side' | 'stacked-rear'
 /** Auto uses cutout photos when available; Silhueta forces SVG profiles. */
@@ -172,6 +179,13 @@ export interface MultiCarLineupProps {
   onCopyLink?: () => void | Promise<void>
   /** Open the first two lineup cars in the 2-car comparator. */
   onCompareFirstTwo?: (car1Id: string, car2Id: string) => void
+  /**
+   * Bumps when App (or tests) need the lineup to re-merge local custom photos
+   * from localStorage without changing car IDs.
+   */
+  customPhotoRevision?: number
+  /** Notify parent after a local photo is applied or removed. */
+  onCustomPhotosChange?: () => void
 }
 
 /**
@@ -188,6 +202,8 @@ export function MultiCarLineup({
   onLayoutChange,
   onCopyLink,
   onCompareFirstTwo,
+  customPhotoRevision = 0,
+  onCustomPhotosChange,
 }: MultiCarLineupProps) {
   const [uncontrolledCarIds, setUncontrolledCarIds] = useState<string[]>(() => [
     ...DEFAULT_LINEUP_CAR_IDS,
@@ -203,11 +219,14 @@ export function MultiCarLineup({
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
   const [visualMode, setVisualMode] = useState<LineupVisualMode>('auto')
+  const [localPhotoTick, setLocalPhotoTick] = useState(0)
+  const [calibrateCarId, setCalibrateCarId] = useState<string | null>(null)
 
   const carIds = carIdsProp ?? uncontrolledCarIds
   const view = viewProp ?? uncontrolledView
   const layout = layoutProp ?? uncontrolledLayout
   const preferSilhouette = visualMode === 'silhouette'
+  const photoRevision = customPhotoRevision + localPhotoTick
 
   function setCarIds(next: string[] | ((current: string[]) => string[])) {
     const resolved = typeof next === 'function' ? next(carIds) : next
@@ -231,11 +250,19 @@ export function MultiCarLineup({
     return () => window.clearTimeout(timer)
   }, [copied])
 
-  const cars = useMemo(() => resolveLineupCars(carIds), [carIds])
+  const cars = useMemo(() => {
+    return resolveLineupCars(carIds).map(mergeCarWithCustomPhotos)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- photoRevision bump
+  }, [carIds, photoRevision])
   const hasAnyPhoto = useMemo(
     () => cars.some((car) => hasPhotoForView(car, view)),
     [cars, view],
   )
+  const calibrateCar = calibrateCarId
+    ? (cars.find((car) => car.id === calibrateCarId) ??
+      getCarById(calibrateCarId) ??
+      null)
+    : null
   const activePresetId = useMemo(() => {
     return (
       lineupPresets.find(
@@ -497,6 +524,16 @@ export function MultiCarLineup({
               <div className="flex items-center gap-1">
                 <button
                   type="button"
+                  aria-label={`Foto real / calibrar foto de ${car.brand} ${car.model}`}
+                  onClick={() => setCalibrateCarId(car.id)}
+                  data-testid={`lineup-foto-real-${index}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+                >
+                  <Camera className="size-3.5" aria-hidden="true" />
+                  Foto real
+                </button>
+                <button
+                  type="button"
                   aria-label={`Mover ${car.brand} ${car.model} para a esquerda`}
                   disabled={index === 0}
                   onClick={() => move(index, -1)}
@@ -742,20 +779,26 @@ export function MultiCarLineup({
           {cars
             .filter((car) => hasPhotoForView(car, view))
             .map((car) => {
+              const isLocal = hasLocalCustomPhotoOnCar(car, view)
               const attribution = car.visual.photoAttribution
               const sourceUrl = car.visual.photoSourceUrl
               return (
                 <p
                   key={`attr-${car.id}`}
                   data-testid={`lineup-photo-credit-${car.id}`}
-                  data-source="photo"
+                  data-source={isLocal ? 'local-photo' : 'photo'}
+                  className={
+                    isLocal ? 'font-medium text-[var(--color-accent)]' : undefined
+                  }
                 >
                   <span className="font-medium text-[var(--color-ink)]">
                     {car.brand} {car.model}
                   </span>
                   <span aria-hidden="true"> · </span>
-                  <span>Foto real em escala</span>
-                  {attribution ? (
+                  <span>
+                    {isLocal ? 'Foto local em escala' : 'Foto real em escala'}
+                  </span>
+                  {!isLocal && attribution ? (
                     <>
                       <span aria-hidden="true"> · </span>
                       {sourceUrl ? (
@@ -772,7 +815,7 @@ export function MultiCarLineup({
                       )}
                     </>
                   ) : null}
-                  {car.visual.photoLicense ? (
+                  {!isLocal && car.visual.photoLicense ? (
                     <span className="opacity-80">
                       {' '}
                       · {car.visual.photoLicense}
@@ -805,6 +848,20 @@ export function MultiCarLineup({
             if (pickerMode.type === 'add') addCar(carId)
             else replaceAt(pickerMode.index, carId)
             setPickerMode(null)
+          }}
+        />
+      )}
+
+      {calibrateCar && (
+        <PhotoCalibrationModal
+          key={`lineup-photo-${calibrateCar.id}-${toCustomPhotoView(view)}`}
+          open
+          car={calibrateCar}
+          initialView={view}
+          onClose={() => setCalibrateCarId(null)}
+          onApplied={() => {
+            setLocalPhotoTick((tick) => tick + 1)
+            onCustomPhotosChange?.()
           }}
         />
       )}

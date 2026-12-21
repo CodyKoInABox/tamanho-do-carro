@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Dices, Link2, RefreshCw } from 'lucide-react'
+import { ArrowLeftRight, Camera, Dices, Link2, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
   BODY_TYPE_LABELS,
@@ -21,6 +21,10 @@ export interface CarSelectorBarProps {
   onCopyLink: () => void | Promise<void>
   savedCarIds?: string[]
   onToggleSaved?: (carId: string) => void
+  /** Open the real-scale photo calibration studio for a car. */
+  onCalibratePhoto?: (carId: string) => void
+  /** Car IDs that currently have any local calibrated photo. */
+  localPhotoCarIds?: readonly string[]
   className?: string
 }
 
@@ -33,6 +37,8 @@ function SlotCard({
   onTrocar,
   saved,
   onToggleSaved,
+  onCalibratePhoto,
+  hasLocalPhoto,
 }: {
   label: string
   car: CarModel
@@ -40,12 +46,15 @@ function SlotCard({
   onTrocar: () => void
   saved?: boolean
   onToggleSaved?: (carId: string) => void
+  onCalibratePhoto?: (carId: string) => void
+  hasLocalPhoto?: boolean
 }) {
+  const slotKey = label.toLowerCase().replace(/\s+/g, '-')
   return (
     <article
       className="flex min-w-0 flex-1 flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
       style={{ boxShadow: `inset 4px 0 0 0 ${color}` }}
-      data-testid={`selector-card-${label.toLowerCase().replace(/\s+/g, '-')}`}
+      data-testid={`selector-card-${slotKey}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -66,15 +75,34 @@ function SlotCard({
             {formatYearRange(car.yearStart, car.yearEnd)}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
           {onToggleSaved ? (
             <SaveCarButton
               carId={car.id}
               carLabel={`${car.brand} ${car.model}`}
               saved={Boolean(saved)}
               onToggle={onToggleSaved}
-              testId={`save-car-selector-${label.toLowerCase().replace(/\s+/g, '-')}`}
+              testId={`save-car-selector-${slotKey}`}
             />
+          ) : null}
+          {onCalibratePhoto ? (
+            <button
+              type="button"
+              onClick={() => onCalibratePhoto(car.id)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]"
+              aria-label={`Foto real / calibrar foto de ${car.brand} ${car.model}`}
+              data-testid={`foto-real-${slotKey}`}
+            >
+              <Camera className="size-3.5" aria-hidden="true" />
+              Foto real
+              {hasLocalPhoto ? (
+                <span
+                  className="ml-0.5 inline-block size-1.5 rounded-full bg-[var(--color-accent)]"
+                  aria-hidden="true"
+                  title="Foto local salva"
+                />
+              ) : null}
+            </button>
           ) : null}
           <button
             type="button"
@@ -130,10 +158,13 @@ export function CarSelectorBar({
   onCopyLink,
   savedCarIds = [],
   onToggleSaved,
+  onCalibratePhoto,
+  localPhotoCarIds = [],
   className,
 }: CarSelectorBarProps) {
   const [pickerSlot, setPickerSlot] = useState<PickerSlot>(null)
   const [copied, setCopied] = useState(false)
+  const localPhotoSet = new Set(localPhotoCarIds)
 
   useEffect(() => {
     if (!copied) return
@@ -158,6 +189,8 @@ export function CarSelectorBar({
           onTrocar={() => setPickerSlot(1)}
           saved={savedCarIds.includes(car1.id)}
           onToggleSaved={onToggleSaved}
+          onCalibratePhoto={onCalibratePhoto}
+          hasLocalPhoto={localPhotoSet.has(car1.id)}
         />
 
         <div className="flex shrink-0 flex-row flex-wrap items-center justify-center gap-2 lg:w-36 lg:flex-col lg:justify-center">
@@ -198,6 +231,8 @@ export function CarSelectorBar({
           onTrocar={() => setPickerSlot(2)}
           saved={savedCarIds.includes(car2.id)}
           onToggleSaved={onToggleSaved}
+          onCalibratePhoto={onCalibratePhoto}
+          hasLocalPhoto={localPhotoSet.has(car2.id)}
         />
       </div>
 
