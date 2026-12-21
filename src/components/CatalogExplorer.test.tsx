@@ -1,9 +1,13 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cars } from '../data/cars'
 import { curatedCollections } from '../data/collections'
 import { computeBrandSpotlight, listBrands } from '../lib/catalog'
+import {
+  CATALOG_GARAGE_BOUNDS_STORAGE_KEY,
+  filterCarsByGarage,
+} from '../lib/catalogGarageFilter'
 import { filterByMaxDimensions } from '../lib/similarity'
 import * as wikiPhoto from '../lib/wikiPhoto'
 import { CatalogExplorer } from './CatalogExplorer'
@@ -303,6 +307,74 @@ describe('CatalogExplorer', () => {
     }
   })
 
+  it('filters by “Cabe na minha garagem?” with presets, modes, and badges', async () => {
+    const user = userEvent.setup()
+    render(
+      <CatalogExplorer onUseAsCar1={vi.fn()} onUseAsCar2={vi.fn()} />,
+    )
+
+    await user.click(screen.getByTestId('catalog-garage-filter-toggle'))
+    expect(screen.getByTestId('catalog-garage-filter-panel')).toBeInTheDocument()
+    expect(screen.getByTestId('catalog-garage-length')).toHaveValue('4,80')
+    expect(screen.getByTestId('catalog-garage-width')).toHaveValue('2,30')
+
+    const fitsExpected = filterCarsByGarage(
+      cars,
+      { lengthMm: 4800, widthMm: 2300 },
+      'fits',
+    )
+    expect(screen.getByTestId('catalog-garage-fit-count')).toHaveTextContent(
+      `${fitsExpected.length} de ${cars.length}`,
+    )
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(fitsExpected.length),
+    )
+    expect(
+      screen.getAllByTestId(/catalog-garage-fit-badge-/).length,
+    ).toBeGreaterThan(0)
+
+    await user.click(screen.getByTestId('catalog-garage-preset-compacta'))
+    expect(screen.getByTestId('catalog-garage-length')).toHaveValue('4,50')
+    expect(screen.getByTestId('catalog-garage-width')).toHaveValue('2,20')
+    const compactFits = filterCarsByGarage(
+      cars,
+      { lengthMm: 4500, widthMm: 2200 },
+      'fits',
+    )
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(compactFits.length),
+    )
+
+    await user.click(screen.getByTestId('catalog-garage-mode-comfortable'))
+    const comfortable = filterCarsByGarage(
+      cars,
+      { lengthMm: 4500, widthMm: 2200 },
+      'comfortable',
+    )
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(comfortable.length),
+    )
+    for (const badge of screen.getAllByTestId(
+      'catalog-garage-fit-badge-comfortable',
+    )) {
+      expect(badge).toBeInTheDocument()
+    }
+
+    await user.click(screen.getByTestId('catalog-garage-mode-all'))
+    expect(screen.getByTestId('catalog-result-count')).toHaveTextContent(
+      String(cars.length),
+    )
+    expect(
+      screen.getAllByTestId('catalog-garage-fit-badge-no-fit').length,
+    ).toBeGreaterThan(0)
+
+    expect(
+      JSON.parse(
+        window.localStorage.getItem(CATALOG_GARAGE_BOUNDS_STORAGE_KEY)!,
+      ),
+    ).toMatchObject({ lengthMm: 4500, widthMm: 2200 })
+  })
+
   it('lazy-loads a Wikimedia thumbnail once the card enters the viewport', async () => {
     const fetchSpy = vi
       .spyOn(wikiPhoto, 'fetchCarReferencePhoto')
@@ -359,6 +431,11 @@ describe('CatalogExplorer', () => {
   })
 })
 
+beforeEach(() => {
+  window.localStorage.clear()
+})
+
 afterEach(() => {
+  window.localStorage.clear()
   vi.restoreAllMocks()
 })

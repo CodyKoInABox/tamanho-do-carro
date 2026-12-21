@@ -1,4 +1,4 @@
-import { ArrowDownAZ, ChevronDown, Ruler, Search } from 'lucide-react'
+import { ArrowDownAZ, ChevronDown, ParkingSquare, Ruler, Search } from 'lucide-react'
 import {
   useEffect,
   useMemo,
@@ -19,6 +19,20 @@ import {
   type BrandSpotlightStat,
   type CatalogSortKey,
 } from '../lib/catalog'
+import {
+  CATALOG_GARAGE_PRESETS,
+  defaultBrazilianParkingBounds,
+  evaluateCarGarageFit,
+  filterCarsByGarage,
+  formatGarageFitBadge,
+  readSavedGarageBounds,
+  saveGarageBounds,
+  type CatalogGaragePresetId,
+  type GarageFilterBounds,
+  type GarageFilterMode,
+  type GarageFitEvaluation,
+  type GarageFitFilterStatus,
+} from '../lib/catalogGarageFilter'
 import {
   formatLinearMm,
   formatOptionalNumber,
@@ -110,6 +124,44 @@ function mmToCmInput(mm: number): string {
   })
 }
 
+function mmToMetersInput(mm: number): string {
+  return mmToLengthInput(mm, 'm')
+}
+
+function parseMetersToMm(raw: string): number | null {
+  const value = parsePositiveNumber(raw)
+  if (value === null) return null
+  return Math.round(value * 1000)
+}
+
+function matchCatalogGaragePreset(
+  lengthMm: number,
+  widthMm: number,
+): CatalogGaragePresetId | null {
+  const match = CATALOG_GARAGE_PRESETS.find(
+    (preset) => preset.lengthMm === lengthMm && preset.widthMm === widthMm,
+  )
+  return match?.id ?? null
+}
+
+const GARAGE_MODE_OPTIONS: {
+  id: GarageFilterMode
+  label: string
+}[] = [
+  { id: 'all', label: 'Todos' },
+  { id: 'fits', label: 'Cabe na vaga' },
+  { id: 'comfortable', label: 'Cabe com folga' },
+]
+
+const GARAGE_FIT_BADGE_STYLES: Record<GarageFitFilterStatus, string> = {
+  comfortable:
+    'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:text-emerald-300',
+  tight:
+    'bg-amber-500/15 text-amber-800 ring-1 ring-amber-500/30 dark:text-amber-200',
+  'no-fit':
+    'bg-red-500/15 text-red-700 ring-1 ring-red-500/30 dark:text-red-300',
+}
+
 export interface CatalogExplorerProps {
   onUseAsCar1: (carId: string) => void
   onUseAsCar2: (carId: string) => void
@@ -157,6 +209,24 @@ export function CatalogExplorer({
   >(null)
   const [detailCar, setDetailCar] = useState<CarModel | null>(null)
 
+  const [garageFilterActive, setGarageFilterActive] = useState(false)
+  const [garageFilterMode, setGarageFilterMode] =
+    useState<GarageFilterMode>('fits')
+  const [garageLengthInput, setGarageLengthInput] = useState(() => {
+    const saved = readSavedGarageBounds() ?? defaultBrazilianParkingBounds()
+    return mmToMetersInput(saved.lengthMm)
+  })
+  const [garageWidthInput, setGarageWidthInput] = useState(() => {
+    const saved = readSavedGarageBounds() ?? defaultBrazilianParkingBounds()
+    return mmToMetersInput(saved.widthMm)
+  })
+  const [garagePresetId, setGaragePresetId] = useState<
+    CatalogGaragePresetId | null
+  >(() => {
+    const saved = readSavedGarageBounds() ?? defaultBrazilianParkingBounds()
+    return matchCatalogGaragePreset(saved.lengthMm, saved.widthMm)
+  })
+
   const brands = useMemo(() => listBrands(catalog), [catalog])
   const catalogById = useMemo(() => {
     const map = new Map<string, CarModel>()
@@ -201,7 +271,21 @@ export function CatalogExplorer({
     dimensionCaps.maxHeightMm !== undefined ||
     dimensionCaps.minTrunkLiters !== undefined
 
-  const results = useMemo(() => {
+  const garageBounds = useMemo<GarageFilterBounds>(() => {
+    const fallback = defaultBrazilianParkingBounds()
+    return {
+      lengthMm: parseMetersToMm(garageLengthInput) ?? fallback.lengthMm,
+      widthMm: parseMetersToMm(garageWidthInput) ?? fallback.widthMm,
+      minMarginMm: 0,
+    }
+  }, [garageLengthInput, garageWidthInput])
+
+  useEffect(() => {
+    if (!garageFilterActive) return
+    saveGarageBounds(garageBounds)
+  }, [garageFilterActive, garageBounds])
+
+  const baseResults = useMemo(() => {
     const searched = searchCars(catalog, {
       query,
       filters: {
@@ -229,6 +313,16 @@ export function CatalogExplorer({
     hasDimensionFilters,
   ])
 
+  const garageFitCount = useMemo(() => {
+    if (!garageFilterActive) return null
+    return filterCarsByGarage(baseResults, garageBounds, 'fits').length
+  }, [garageFilterActive, baseResults, garageBounds])
+
+  const results = useMemo(() => {
+    if (!garageFilterActive) return baseResults
+    return filterCarsByGarage(baseResults, garageBounds, garageFilterMode)
+  }, [garageFilterActive, baseResults, garageBounds, garageFilterMode])
+
   const hasActiveFilters =
     Boolean(query.trim()) ||
     Boolean(brand) ||
@@ -236,6 +330,7 @@ export function CatalogExplorer({
     Boolean(powertrain) ||
     missingOnly ||
     hasDimensionFilters ||
+    garageFilterActive ||
     sortBy !== 'name' ||
     sortDirection !== 'asc'
 
@@ -247,6 +342,15 @@ export function CatalogExplorer({
     setActiveDimPreset(null)
   }
 
+  function clearGarageFilter() {
+    const defaults = defaultBrazilianParkingBounds()
+    setGarageFilterActive(false)
+    setGarageFilterMode('fits')
+    setGarageLengthInput(mmToMetersInput(defaults.lengthMm))
+    setGarageWidthInput(mmToMetersInput(defaults.widthMm))
+    setGaragePresetId('padrao')
+  }
+
   function clearFilters() {
     setQuery('')
     setBrand('')
@@ -256,7 +360,48 @@ export function CatalogExplorer({
     setSortBy('name')
     setSortDirection('asc')
     clearDimensionFilters()
+    clearGarageFilter()
   }
+
+  function applyGaragePreset(id: CatalogGaragePresetId) {
+    const preset = CATALOG_GARAGE_PRESETS.find((item) => item.id === id)
+    if (!preset) return
+    setGaragePresetId(id)
+    setGarageLengthInput(mmToMetersInput(preset.lengthMm))
+    setGarageWidthInput(mmToMetersInput(preset.widthMm))
+    setGarageFilterActive(true)
+  }
+
+  function updateGarageLength(raw: string) {
+    setGarageLengthInput(raw)
+    const lengthMm = parseMetersToMm(raw)
+    const widthMm = parseMetersToMm(garageWidthInput)
+    if (lengthMm !== null && widthMm !== null) {
+      setGaragePresetId(matchCatalogGaragePreset(lengthMm, widthMm))
+    } else {
+      setGaragePresetId(null)
+    }
+  }
+
+  function updateGarageWidth(raw: string) {
+    setGarageWidthInput(raw)
+    const lengthMm = parseMetersToMm(garageLengthInput)
+    const widthMm = parseMetersToMm(raw)
+    if (lengthMm !== null && widthMm !== null) {
+      setGaragePresetId(matchCatalogGaragePreset(lengthMm, widthMm))
+    } else {
+      setGaragePresetId(null)
+    }
+  }
+
+  const garageFitById = useMemo(() => {
+    if (!garageFilterActive) return null
+    const map = new Map<string, GarageFitEvaluation>()
+    for (const car of results) {
+      map.set(car.id, evaluateCarGarageFit(car, garageBounds))
+    }
+    return map
+  }, [garageFilterActive, results, garageBounds])
 
   function applyDimensionPreset(id: DimensionPresetId) {
     const preset = DIMENSION_PRESETS.find((item) => item.id === id)
@@ -481,6 +626,130 @@ export function CatalogExplorer({
 
         <div
           className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]"
+          data-testid="catalog-garage-filter"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3">
+            <button
+              type="button"
+              aria-pressed={garageFilterActive}
+              onClick={() => setGarageFilterActive((active) => !active)}
+              className={
+                garageFilterActive
+                  ? 'inline-flex items-center gap-2 rounded-full bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-[var(--color-on-accent)]'
+                  : 'inline-flex items-center gap-2 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-sm font-semibold text-[var(--color-ink)] transition hover:border-[var(--color-accent)]'
+              }
+              data-testid="catalog-garage-filter-toggle"
+            >
+              <ParkingSquare className="size-4 shrink-0" aria-hidden="true" />
+              Cabe na minha garagem?
+            </button>
+
+            {garageFilterActive ? (
+              <p
+                className="text-xs text-[var(--color-muted)]"
+                data-testid="catalog-garage-fit-count"
+                aria-live="polite"
+              >
+                {garageFitCount ?? 0} de {baseResults.length}{' '}
+                {baseResults.length === 1
+                  ? 'modelo cabe na sua vaga'
+                  : 'modelos cabem na sua vaga'}
+              </p>
+            ) : null}
+          </div>
+
+          {garageFilterActive ? (
+            <div
+              className="flex flex-col gap-3 border-t border-[var(--color-border)] px-3.5 py-3"
+              data-testid="catalog-garage-filter-panel"
+            >
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-xs font-medium text-[var(--color-muted)]">
+                  Comp. (m)
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    name="garage-length-m"
+                    value={garageLengthInput}
+                    onChange={(event) => updateGarageLength(event.target.value)}
+                    placeholder="4,80"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)]"
+                    data-testid="catalog-garage-length"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-medium text-[var(--color-muted)]">
+                  Larg. (m)
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    name="garage-width-m"
+                    value={garageWidthInput}
+                    onChange={(event) => updateGarageWidth(event.target.value)}
+                    placeholder="2,30"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-2 text-sm text-[var(--color-ink)] outline-none transition focus:border-[var(--color-accent)]"
+                    data-testid="catalog-garage-width"
+                  />
+                </label>
+              </div>
+
+              <div
+                className="flex flex-wrap gap-2"
+                role="group"
+                aria-label="Presets de vaga"
+              >
+                {CATALOG_GARAGE_PRESETS.map((preset) => {
+                  const active = garagePresetId === preset.id
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => applyGaragePreset(preset.id)}
+                      data-testid={`catalog-garage-preset-${preset.id}`}
+                      className={
+                        active
+                          ? 'rounded-full bg-[var(--color-accent)] px-3 py-1.5 text-xs font-semibold text-[var(--color-on-accent)]'
+                          : 'rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]'
+                      }
+                    >
+                      {preset.label}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div
+                className="flex flex-wrap gap-2"
+                role="radiogroup"
+                aria-label="Modo de filtro da garagem"
+              >
+                {GARAGE_MODE_OPTIONS.map((option) => {
+                  const active = garageFilterMode === option.id
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setGarageFilterMode(option.id)}
+                      data-testid={`catalog-garage-mode-${option.id}`}
+                      className={
+                        active
+                          ? 'rounded-full bg-[color-mix(in_oklab,var(--color-accent)_18%,transparent)] px-3 py-1.5 text-xs font-semibold text-[var(--color-accent)] ring-1 ring-[var(--color-accent)]'
+                          : 'rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]'
+                      }
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <div
+          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]"
           data-testid="catalog-dimension-filters"
         >
           <button
@@ -669,6 +938,9 @@ export function CatalogExplorer({
         >
           {results.length}{' '}
           {results.length === 1 ? 'modelo encontrado' : 'modelos encontrados'}
+          {garageFilterActive && garageFilterMode !== 'all'
+            ? ` · filtro de garagem ativo`
+            : ''}
         </p>
       </div>
 
@@ -692,6 +964,7 @@ export function CatalogExplorer({
                 onOpenDetail={setDetailCar}
                 saved={savedCarIds.includes(car.id)}
                 onToggleSaved={onToggleSaved}
+                garageFit={garageFitById?.get(car.id) ?? null}
               />
             </li>
           ))
@@ -786,7 +1059,10 @@ export function CatalogExplorer({
                         {formatYearRange(car.yearStart, car.yearEnd)} ·{' '}
                         {car.generation}
                       </span>
-                      <BadgeRow car={car} />
+                      <BadgeRow
+                        car={car}
+                        garageFit={garageFitById?.get(car.id) ?? null}
+                      />
                     </div>
                   </td>
                   <td className="px-3 py-3 align-top text-[var(--color-muted)]">
@@ -1140,9 +1416,34 @@ function SortableTh({
   )
 }
 
-function BadgeRow({ car }: { car: CarModel }) {
+function GarageFitBadge({ fit }: { fit: GarageFitEvaluation }) {
+  return (
+    <span
+      className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${GARAGE_FIT_BADGE_STYLES[fit.status]}`}
+      data-testid={`catalog-garage-fit-badge-${fit.status}`}
+      title={
+        fit.status === 'comfortable'
+          ? 'Cabe com folga para abrir portas'
+          : fit.status === 'tight'
+            ? 'Cabe, mas apertado'
+            : 'Não cabe nesta vaga'
+      }
+    >
+      {formatGarageFitBadge(fit)}
+    </span>
+  )
+}
+
+function BadgeRow({
+  car,
+  garageFit,
+}: {
+  car: CarModel
+  garageFit?: GarageFitEvaluation | null
+}) {
   return (
     <span className="flex flex-wrap gap-1.5">
+      {garageFit ? <GarageFitBadge fit={garageFit} /> : null}
       {car.missingOnCarsized ? (
         <span className="rounded-md bg-[color-mix(in_oklab,#c2410c_18%,transparent)] px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-[#c2410c] uppercase">
           Fora do CarSized
@@ -1224,6 +1525,7 @@ function CatalogCard({
   onOpenDetail,
   saved,
   onToggleSaved,
+  garageFit,
 }: {
   car: CarModel
   onUseAsCar1: (carId: string) => void
@@ -1231,6 +1533,7 @@ function CatalogCard({
   onOpenDetail: (car: CarModel) => void
   saved?: boolean
   onToggleSaved?: (carId: string) => void
+  garageFit?: GarageFitEvaluation | null
 }) {
   return (
     <article
@@ -1255,7 +1558,7 @@ function CatalogCard({
             <p className="text-xs text-[var(--color-muted)]">
               {formatYearRange(car.yearStart, car.yearEnd)} · {car.generation}
             </p>
-            <BadgeRow car={car} />
+            <BadgeRow car={car} garageFit={garageFit} />
           </div>
           {onToggleSaved ? (
             <SaveCarButton
