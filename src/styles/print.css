@@ -1,0 +1,165 @@
+/**
+ * Print / Save-as-PDF stylesheet for the comparison sheet.
+ * Keeps the comparison title, visual canvas, specs table + verdict,
+ * and rear-seat fit card readable on white paper.
+ */
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  :root,
+  .dark {
+    color-scheme: light;
+    --color-bg: #ffffff;
+    --color-surface: #ffffff;
+    --color-ink: #14202b;
+    --color-muted: #3d4a56;
+    --color-accent: #0f766e;
+    --color-on-accent: #ffffff;
+    --color-accent-soft: #e6f7f4;
+    --color-border: #c5d0d9;
+    --color-grid: #e8eef2;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #14202b !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body {
+    background-image: none !important;
+    min-height: 0 !important;
+  }
+
+  /* Explicit no-print hooks (Tailwind `print:hidden` also applies). */
+  .no-print,
+  .print\:hidden,
+  a.skip-link,
+  .skip-link,
+  [data-skip-link] {
+    display: none !important;
+  }
+
+  /* Site chrome: theme / shortcuts / mode tabs. */
+  [data-testid='theme-toggle'],
+  [data-testid='keyboard-shortcuts-button'],
+  [data-testid='app-mode-tabs'],
+  header nav,
+  [data-testid='command-palette'] {
+    display: none !important;
+  }
+
+  /* Interactive comparison chrome outside the printable sheet. */
+  [data-testid='car-selector-bar'],
+  [data-testid='comparison-history-bar'],
+  [data-testid='minha-garagem'],
+  [data-testid='reference-photo-strip'],
+  [data-testid='trunk-and-agility-card'],
+  [data-testid='clearance-simulator-card'],
+  [data-testid='similar-cars-section'],
+  [data-testid='garage-fit-checker'],
+  [data-testid='luggage-simulator'],
+  [data-testid='roof-clearance-card'],
+  [data-testid='street-maneuver-card'],
+  [data-testid='parallel-parking-card'],
+  [data-testid='double-garage-card'],
+  [data-testid='generation-evolution-card'],
+  [role='group'][aria-label='Presets de comparação'],
+  [role='group'][aria-label='Presets de comparação'] + p {
+    display: none !important;
+  }
+
+  /* Hide the presets label block that wraps the preset pills. */
+  main section[aria-labelledby='comparacao-titulo'] > div:has([role='group'][aria-label='Presets de comparação']) {
+    display: none !important;
+  }
+
+  /* Interactive controls: buttons, sliders, unit toggles, modals. */
+  button,
+  input,
+  select,
+  textarea,
+  dialog,
+  [role='dialog'],
+  [data-testid='unit-toggle'],
+  [data-testid='rear-seat-preset-pills'],
+  [data-testid='manual-offset-slider'],
+  input[type='range'] {
+    display: none !important;
+  }
+
+  /* Canvas toolbars (Vista / Modo / overlays) — keep the stage itself. */
+  [data-testid='comparison-canvas'] > .flex > .flex:has(button),
+  [data-testid='comparison-canvas'] fieldset,
+  [data-testid='overlay-align-toolbar'],
+  [data-testid='human-height-selector'],
+  [data-testid='download-comparison'],
+  [data-testid='open-social-share'] {
+    display: none !important;
+  }
+
+  /* High-contrast readable surfaces. */
+  header,
+  main,
+  section,
+  aside,
+  article,
+  [data-testid='specs-table'],
+  [data-testid='rear-seat-fit-card'],
+  [data-testid='comparison-canvas'],
+  [data-testid='comparison-stage'],
+  [data-testid='specs-verdict'] {
+    background: #ffffff !important;
+    color: #14202b !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
+  }
+
+  header {
+    border-color: #c5d0d9 !important;
+  }
+
+  /* Avoid ugly mid-card / mid-table page breaks. */
+  [data-testid='specs-table'],
+  [data-testid='specs-verdict'],
+  [data-testid='rear-seat-fit-card'],
+  [data-testid='comparison-stage'],
+  [data-testid='comparison-canvas'],
+  aside,
+  article,
+  table,
+  thead,
+  tbody,
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Drop motion for print. */
+  .animate-fade-up,
+  .animate-fade-up-delay,
+  .animate-grid,
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* Subtle source footer (print-only). */
+  body::after {
+    display: block;
+    content: 'Fonte: https://codykoinabox.github.io/tamanho-do-carro/';
+    margin-top: 10mm;
+    padding-top: 4mm;
+    border-top: 1px solid #c5d0d9;
+    font-size: 9pt;
+    line-height: 1.4;
+    color: #5b6b78;
+    text-align: center;
+  }
+}
