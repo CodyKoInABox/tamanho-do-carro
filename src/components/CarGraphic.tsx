@@ -33,6 +33,35 @@ export interface CarGraphicProps {
    * cutout photo URL is configured (used by the Auto / Silhueta toggle).
    */
   preferSilhouette?: boolean
+  /**
+   * Dashed body stroke for accessibility palettes (Okabe-Ito / blueprint).
+   * Only affects SVG silhouettes, not photo cutouts.
+   */
+  dashedStroke?: boolean
+  /**
+   * Light body fill so the stroke reads as a technical outline
+   * (blueprint palette Car B).
+   */
+  outlineFill?: boolean
+}
+
+/** Shared body-path stroke/fill tweaks for accessibility overlay palettes. */
+function silhouetteBodyPaint(
+  color: string,
+  dark: string,
+  strokeWidth: number,
+  dashedStroke: boolean,
+  outlineFill: boolean,
+) {
+  const dash = Math.max(strokeWidth * 4, 18)
+  return {
+    fill: color,
+    stroke: dark,
+    strokeWidth: outlineFill ? strokeWidth * 1.35 : strokeWidth,
+    strokeLinejoin: 'round' as const,
+    fillOpacity: outlineFill ? 0.18 : undefined,
+    strokeDasharray: dashedStroke ? `${dash} ${dash * 0.7}` : undefined,
+  }
 }
 
 function SideWheel({
@@ -154,9 +183,13 @@ function OrthoWheel({
 function SideSilhouette({
   car,
   color,
+  dashedStroke = false,
+  outlineFill = false,
 }: {
   car: CarModel
   color: string
+  dashedStroke?: boolean
+  outlineFill?: boolean
 }) {
   const geometry = sideProfileGeometry(car)
   const features = sideProfileFeatures(car)
@@ -211,17 +244,21 @@ function SideSilhouette({
     >
       <path
         d={bodyPath}
-        fill={color}
-        stroke={dark}
-        strokeWidth={H * 0.01}
-        strokeLinejoin="round"
+        data-testid="side-body"
+        {...silhouetteBodyPaint(
+          color,
+          dark,
+          H * 0.01,
+          dashedStroke,
+          outlineFill,
+        )}
       />
       <path
         d={windowPath}
         fill={glass}
         stroke={glassDark}
         strokeWidth={H * 0.006}
-        opacity={0.9}
+        opacity={outlineFill ? 0.35 : 0.9}
         data-testid="greenhouse"
       />
       {/* Pillars */}
@@ -419,10 +456,14 @@ function OrthoSilhouette({
   car,
   view,
   color,
+  dashedStroke = false,
+  outlineFill = false,
 }: {
   car: CarModel
   view: 'front' | 'rear'
   color: string
+  dashedStroke?: boolean
+  outlineFill?: boolean
 }) {
   const ortho = orthoProfileGeometry(car)
   const {
@@ -507,12 +548,21 @@ function OrthoSilhouette({
       )}
       <path
         d={bodyPath}
-        fill={color}
-        stroke={dark}
-        strokeWidth={H * 0.01}
-        strokeLinejoin="round"
+        data-testid="ortho-body"
+        {...silhouetteBodyPaint(
+          color,
+          dark,
+          H * 0.01,
+          dashedStroke,
+          outlineFill,
+        )}
       />
-      <path d={glassPath} fill={glass} opacity={0.9} data-testid="ortho-glass" />
+      <path
+        d={glassPath}
+        fill={glass}
+        opacity={outlineFill ? 0.35 : 0.9}
+        data-testid="ortho-glass"
+      />
       {/* Bumper / grille or rear panel */}
       <rect
         x={bodyLeft + bodyW * 0.18}
@@ -620,9 +670,13 @@ function OrthoSilhouette({
 function TopSilhouette({
   car,
   color,
+  dashedStroke = false,
+  outlineFill = false,
 }: {
   car: CarModel
   color: string
+  dashedStroke?: boolean
+  outlineFill?: boolean
 }) {
   const geometry = topProfileGeometry(car)
   const features = sideProfileFeatures(car)
@@ -692,18 +746,21 @@ function TopSilhouette({
       )}
       <path
         d={paths.bodyPath}
-        fill={color}
-        stroke={dark}
-        strokeWidth={Math.max(S * 0.008, 12)}
-        strokeLinejoin="round"
         data-testid="top-body"
+        {...silhouetteBodyPaint(
+          color,
+          dark,
+          Math.max(S * 0.008, 12),
+          dashedStroke,
+          outlineFill,
+        )}
       />
       <path
         d={paths.windshieldPath}
         fill={glass}
         stroke={glassDark}
         strokeWidth={Math.max(S * 0.004, 6)}
-        opacity={0.92}
+        opacity={outlineFill ? 0.3 : 0.92}
         data-testid="top-windshield"
       />
       <path
@@ -711,7 +768,7 @@ function TopSilhouette({
         fill={shadeHex(color, 18)}
         stroke={dark}
         strokeWidth={Math.max(S * 0.003, 5)}
-        opacity={0.55}
+        opacity={outlineFill ? 0.2 : 0.55}
         data-testid="top-roof"
       />
       <path
@@ -829,6 +886,8 @@ function SilhouetteSvg({
   opacity,
   className,
   aria,
+  dashedStroke = false,
+  outlineFill = false,
 }: {
   car: CarModel
   view: CarView
@@ -840,6 +899,8 @@ function SilhouetteSvg({
   opacity: number
   className?: string
   aria: string
+  dashedStroke?: boolean
+  outlineFill?: boolean
 }) {
   const style = sideProfileFeatures(car).style
   return (
@@ -857,15 +918,33 @@ function SilhouetteSvg({
       data-body-type={car.bodyType}
       data-profile-style={style ?? 'default'}
       data-render-mode="silhouette"
+      data-dashed-stroke={dashedStroke ? 'true' : 'false'}
+      data-outline-fill={outlineFill ? 'true' : 'false'}
       style={{ display: 'block', opacity, overflow: 'visible' }}
       xmlns="http://www.w3.org/2000/svg"
     >
       {view === 'side' ? (
-        <SideSilhouette car={car} color={fill} />
+        <SideSilhouette
+          car={car}
+          color={fill}
+          dashedStroke={dashedStroke}
+          outlineFill={outlineFill}
+        />
       ) : view === 'top' ? (
-        <TopSilhouette car={car} color={fill} />
+        <TopSilhouette
+          car={car}
+          color={fill}
+          dashedStroke={dashedStroke}
+          outlineFill={outlineFill}
+        />
       ) : (
-        <OrthoSilhouette car={car} view={view} color={fill} />
+        <OrthoSilhouette
+          car={car}
+          view={view}
+          color={fill}
+          dashedStroke={dashedStroke}
+          outlineFill={outlineFill}
+        />
       )}
     </svg>
   )
@@ -886,6 +965,8 @@ export function CarGraphic({
   className,
   label,
   preferSilhouette = false,
+  dashedStroke = false,
+  outlineFill = false,
 }: CarGraphicProps) {
   const fill = color ?? car.visual.defaultColor
   const { widthMm, heightMm } = graphicSizeMm(car, view)
@@ -942,6 +1023,8 @@ export function CarGraphic({
       opacity={opacity}
       className={className}
       aria={aria}
+      dashedStroke={dashedStroke}
+      outlineFill={outlineFill}
     />
   )
 }

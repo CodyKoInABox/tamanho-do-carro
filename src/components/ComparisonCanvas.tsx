@@ -3,6 +3,7 @@ import {
   BringToFront,
   Download,
   ParkingSquare,
+  Palette,
   Ruler,
   Share2,
 } from 'lucide-react'
@@ -36,6 +37,16 @@ import {
   formatLinearMm,
 } from '../lib/format'
 import {
+  CLASSIC_CAR1_COLOR,
+  CLASSIC_CAR2_COLOR,
+  getOverlayPalette,
+  OVERLAY_PALETTE_IDS,
+  OVERLAY_PALETTES,
+  resolveOverlayPaletteId,
+  setStoredOverlayPaletteId,
+  type OverlayPaletteId,
+} from '../lib/overlayPalettes'
+import {
   DEFAULT_SCALE_REFERENCE_ID,
   getScaleReference,
   SCALE_REFERENCE_LABEL_RESERVE_PX,
@@ -62,8 +73,9 @@ const VISUAL_OPTIONS: { id: VisualDisplayMode; label: string }[] = [
   { id: 'silhouette', label: 'Silhueta' },
 ]
 
-export const CAR1_COLOR = '#0f766e'
-export const CAR2_COLOR = '#c2410c'
+/** Classic Car A / Car B colors — kept as stable exports for the rest of the app. */
+export const CAR1_COLOR = CLASSIC_CAR1_COLOR
+export const CAR2_COLOR = CLASSIC_CAR2_COLOR
 
 const VIEW_OPTIONS: { id: CarView; label: string }[] = [
   { id: 'side', label: 'Lateral' },
@@ -140,10 +152,14 @@ function DimensionCallouts({
   car1,
   car2,
   view,
+  car1Color,
+  car2Color,
 }: {
   car1: CarModel
   car2: CarModel
   view: CarView
+  car1Color: string
+  car2Color: string
 }) {
   if (view === 'top') {
     const aLength = car1.dimensions.lengthMm
@@ -163,7 +179,7 @@ function DimensionCallouts({
       >
         <CalloutCard
           title={`Carro 1 · ${car1.brand} ${car1.model}`}
-          color={CAR1_COLOR}
+          color={car1Color}
           rows={[
             { label: 'Comprimento', value: formatCmLabel(aLength) },
             { label: 'Largura (sem retrovisores)', value: formatCmLabel(aWidth) },
@@ -197,7 +213,7 @@ function DimensionCallouts({
         />
         <CalloutCard
           title={`Carro 2 · ${car2.brand} ${car2.model}`}
-          color={CAR2_COLOR}
+          color={car2Color}
           rows={[
             { label: 'Comprimento', value: formatCmLabel(bLength) },
             { label: 'Largura (sem retrovisores)', value: formatCmLabel(bWidth) },
@@ -250,7 +266,7 @@ function DimensionCallouts({
     >
       <CalloutCard
         title={`Carro 1 · ${car1.brand} ${car1.model}`}
-        color={CAR1_COLOR}
+        color={car1Color}
         rows={[
           { label: primaryLabel, value: formatCmLabel(aPrimary) },
           ...(view !== 'side' && mirrorA
@@ -278,7 +294,7 @@ function DimensionCallouts({
       />
       <CalloutCard
         title={`Carro 2 · ${car2.brand} ${car2.model}`}
-        color={CAR2_COLOR}
+        color={car2Color}
         rows={[
           { label: primaryLabel, value: formatCmLabel(bPrimary) },
           ...(view !== 'side' && mirrorB
@@ -304,6 +320,125 @@ function DimensionCallouts({
           },
         ]}
       />
+    </div>
+  )
+}
+
+function PaletteSwatchDots({
+  car1,
+  car2,
+  size = 'sm',
+}: {
+  car1: string
+  car2: string
+  size?: 'sm' | 'md'
+}) {
+  const dot = size === 'md' ? 'size-2.5' : 'size-2'
+  return (
+    <span className="inline-flex items-center" aria-hidden="true">
+      <span
+        className={`${dot} rounded-full ring-1 ring-[var(--color-border)]`}
+        style={{ backgroundColor: car1 }}
+      />
+      <span
+        className={`${dot} -ml-1 rounded-full ring-1 ring-[var(--color-surface)]`}
+        style={{ backgroundColor: car2 }}
+      />
+    </span>
+  )
+}
+
+function OverlayPaletteSwitcher({
+  value,
+  onChange,
+}: {
+  value: OverlayPaletteId
+  onChange: (next: OverlayPaletteId) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const active = OVERLAY_PALETTES[value]
+
+  useEffect(() => {
+    if (!open) return
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  return (
+    <div className="relative" ref={rootRef} data-testid="overlay-palette-switcher">
+      <button
+        type="button"
+        className={
+          open
+            ? 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-accent)] bg-[var(--color-accent-soft)] px-3 py-2 text-sm font-semibold text-[var(--color-ink)] transition'
+            : 'inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)]'
+        }
+        aria-label="Paleta de cores e modo daltonismo"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title="Paleta de cores & modo daltonismo"
+        onClick={() => setOpen((current) => !current)}
+        data-testid="overlay-palette-trigger"
+      >
+        <Palette className="size-4" aria-hidden="true" />
+        <PaletteSwatchDots car1={active.car1} car2={active.car2} />
+        <span className="hidden sm:inline">{active.label}</span>
+      </button>
+      {open ? (
+        <div
+          role="listbox"
+          aria-label="Paletas de silhueta"
+          className="absolute top-full left-0 z-30 mt-2 min-w-[16rem] rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-lg"
+          data-testid="overlay-palette-menu"
+        >
+          {OVERLAY_PALETTE_IDS.map((id) => {
+            const option = OVERLAY_PALETTES[id]
+            const selected = option.id === value
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                title={option.description}
+                className={
+                  selected
+                    ? 'flex w-full items-center gap-2 rounded-lg bg-[var(--color-accent-soft)] px-2.5 py-2 text-left text-sm font-semibold text-[var(--color-ink)]'
+                    : 'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
+                }
+                onClick={() => {
+                  onChange(option.id)
+                  setOpen(false)
+                }}
+                data-testid={`overlay-palette-option-${option.id}`}
+              >
+                <PaletteSwatchDots
+                  car1={option.car1}
+                  car2={option.car2}
+                  size="md"
+                />
+                <span className="min-w-0 flex-1 leading-tight">
+                  {option.label}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -471,9 +606,21 @@ export function ComparisonCanvas({
   const [showWheelbaseClearance, setShowWheelbaseClearance] = useState(false)
   const [showParkingSpot, setShowParkingSpot] = useState(false)
   const [visualMode, setVisualMode] = useState<VisualDisplayMode>('auto')
+  const [paletteId, setPaletteId] = useState<OverlayPaletteId>(() =>
+    resolveOverlayPaletteId(),
+  )
   const [exporting, setExporting] = useState(false)
   const [exportFormat, setExportFormat] = useState<'png' | 'svg' | null>(null)
   const [socialShareOpen, setSocialShareOpen] = useState(false)
+
+  const palette = getOverlayPalette(paletteId)
+  const car1Color = palette.car1
+  const car2Color = palette.car2
+
+  function handlePaletteChange(next: OverlayPaletteId) {
+    setPaletteId(next)
+    setStoredOverlayPaletteId(next)
+  }
 
   const hasAnyPhoto =
     hasPhotoForView(car1, view) || hasPhotoForView(car2, view)
@@ -602,12 +749,12 @@ export function ComparisonCanvas({
   const carsInPaintOrder: Array<{ car: CarModel; index: 1 | 2; color: string }> =
     frontCar === 1
       ? [
-          { car: car2, index: 2, color: CAR2_COLOR },
-          { car: car1, index: 1, color: CAR1_COLOR },
+          { car: car2, index: 2, color: car2Color },
+          { car: car1, index: 1, color: car1Color },
         ]
       : [
-          { car: car1, index: 1, color: CAR1_COLOR },
-          { car: car2, index: 2, color: CAR2_COLOR },
+          { car: car1, index: 1, color: car1Color },
+          { car: car2, index: 2, color: car2Color },
         ]
 
   async function handleDownload() {
@@ -619,8 +766,8 @@ export function ComparisonCanvas({
         car2,
         view,
         mode,
-        car1Color: CAR1_COLOR,
-        car2Color: CAR2_COLOR,
+        car1Color,
+        car2Color,
         showHuman: exportHuman.showHuman,
         humanHeightMm: exportHuman.humanHeightMm,
         showWheelbaseClearance: showLateralOverlays,
@@ -637,6 +784,7 @@ export function ComparisonCanvas({
       className={className}
       aria-label="Canvas de comparação visual de carros"
       data-testid="comparison-canvas"
+      data-overlay-palette={palette.id}
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -663,6 +811,10 @@ export function ComparisonCanvas({
               onChange={setVisualMode}
             />
           ) : null}
+          <OverlayPaletteSwitcher
+            value={paletteId}
+            onChange={handlePaletteChange}
+          />
           <button
             type="button"
             className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm font-medium text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-60"
@@ -976,6 +1128,12 @@ export function ComparisonCanvas({
                           color={color}
                           opacity={1}
                           preferSilhouette={preferSilhouette}
+                          dashedStroke={
+                            index === 2 ? palette.car2Dashed : false
+                          }
+                          outlineFill={
+                            index === 2 ? palette.car2Outline : false
+                          }
                           label={`Carro ${index}: ${car.brand} ${car.model}`}
                         />
                         {showLateralOverlays ? (
@@ -1043,7 +1201,7 @@ export function ComparisonCanvas({
                     car={car1}
                     view={view}
                     scale={scale}
-                    color={CAR1_COLOR}
+                    color={car1Color}
                     preferSilhouette={preferSilhouette}
                     label={`Carro 1: ${car1.brand} ${car1.model}`}
                   />
@@ -1051,7 +1209,7 @@ export function ComparisonCanvas({
                     <div className="pointer-events-none absolute inset-0 flex items-end justify-center">
                       <WheelbaseClearanceOverlay
                         car={car1}
-                        color={CAR1_COLOR}
+                        color={car1Color}
                         scale={scale}
                         showSpeedBump
                         lane={0}
@@ -1086,15 +1244,17 @@ export function ComparisonCanvas({
                     car={car2}
                     view={view}
                     scale={scale}
-                    color={CAR2_COLOR}
+                    color={car2Color}
                     preferSilhouette={preferSilhouette}
+                    dashedStroke={palette.car2Dashed}
+                    outlineFill={palette.car2Outline}
                     label={`Carro 2: ${car2.brand} ${car2.model}`}
                   />
                   {showLateralOverlays ? (
                     <div className="pointer-events-none absolute inset-0 flex items-end justify-center">
                       <WheelbaseClearanceOverlay
                         car={car2}
-                        color={CAR2_COLOR}
+                        color={car2Color}
                         scale={scale}
                         showSpeedBump={false}
                         lane={1}
@@ -1129,7 +1289,7 @@ export function ComparisonCanvas({
           <div className="flex items-start gap-2">
             <span
               className="mt-1 size-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: CAR1_COLOR }}
+              style={{ backgroundColor: car1Color }}
               aria-hidden="true"
             />
             <ScaleSourceBadge
@@ -1141,7 +1301,7 @@ export function ComparisonCanvas({
           <div className="flex items-start gap-2">
             <span
               className="mt-1 size-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: CAR2_COLOR }}
+              style={{ backgroundColor: car2Color }}
               aria-hidden="true"
             />
             <ScaleSourceBadge
@@ -1152,7 +1312,13 @@ export function ComparisonCanvas({
           </div>
         </div>
 
-        <DimensionCallouts car1={car1} car2={car2} view={view} />
+        <DimensionCallouts
+          car1={car1}
+          car2={car2}
+          view={view}
+          car1Color={car1Color}
+          car2Color={car2Color}
+        />
 
         <DrivingPositionCard car1={car1} car2={car2} />
 
@@ -1160,7 +1326,7 @@ export function ComparisonCanvas({
           <span className="inline-flex items-center gap-2">
             <span
               className="size-2.5 rounded-full"
-              style={{ backgroundColor: CAR1_COLOR }}
+              style={{ backgroundColor: car1Color }}
             />
             Carro 1
           </span>
@@ -1168,7 +1334,7 @@ export function ComparisonCanvas({
           <span className="inline-flex items-center gap-2">
             <span
               className="size-2.5 rounded-full"
-              style={{ backgroundColor: CAR2_COLOR }}
+              style={{ backgroundColor: car2Color }}
             />
             Carro 2
           </span>
