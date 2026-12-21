@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import {
-  axleLayout,
-  defaultTireDiameterMm,
-  resolveGroundClearanceMm,
-} from '../lib/axleLayout'
+  buildSideBodyPaths,
+  orthoProfileGeometry,
+  shadeHex,
+  sideProfileFeatures,
+  sideProfileGeometry,
+} from '../lib/carProfiles'
 import {
   graphicSizeMm,
   imageUrlForView,
   type CarView,
 } from '../lib/carGraphic'
-import type { BodyType, CarModel } from '../types/car'
+import type { CarModel } from '../types/car'
 
 export type { CarView }
 
@@ -24,16 +26,11 @@ export interface CarGraphicProps {
   className?: string
   /** Accessible label override. */
   label?: string
-}
-
-function shade(hex: string, amount: number): string {
-  const normalized = hex.replace('#', '')
-  if (normalized.length !== 6) return hex
-  const num = Number.parseInt(normalized, 16)
-  const r = Math.min(255, Math.max(0, ((num >> 16) & 0xff) + amount))
-  const g = Math.min(255, Math.max(0, ((num >> 8) & 0xff) + amount))
-  const b = Math.min(255, Math.max(0, (num & 0xff) + amount))
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`
+  /**
+   * When true, always render the proportional SVG silhouette even if a
+   * cutout photo URL is configured (used by the Auto / Silhueta toggle).
+   */
+  preferSilhouette?: boolean
 }
 
 function SideWheel({
@@ -45,6 +42,7 @@ function SideWheel({
   tire,
   rim,
   dark,
+  squared,
 }: {
   cx: number
   groundY: number
@@ -54,16 +52,22 @@ function SideWheel({
   tire: string
   rim: string
   dark: string
+  squared?: boolean
 }) {
   const cy = groundY - tireR
-  const archR = tireR * 1.18
+  const archR = tireR * (squared ? 1.08 : 1.18)
+  const archPath = squared
+    ? `M ${cx - archR} ${rockerY} L ${cx - archR} ${cy - tireR * 0.15} Q ${cx - archR} ${cy - archR * 0.85} ${cx} ${cy - archR * 0.85} Q ${cx + archR} ${cy - archR * 0.85} ${cx + archR} ${cy - tireR * 0.15} L ${cx + archR} ${rockerY}`
+    : `M ${cx - archR} ${rockerY} A ${archR} ${archR} 0 0 1 ${cx + archR} ${rockerY}`
+
   return (
-    <g>
+    <g data-testid="side-wheel">
       <path
-        d={`M ${cx - archR} ${rockerY} A ${archR} ${archR} 0 0 1 ${cx + archR} ${rockerY}`}
+        d={archPath}
         fill="none"
         stroke={dark}
         strokeWidth={heightMm * 0.012}
+        data-arch={squared ? 'squared' : 'round'}
       />
       <circle cx={cx} cy={cy} r={tireR} fill={tire} />
       <circle
@@ -75,7 +79,7 @@ function SideWheel({
         strokeWidth={heightMm * 0.01}
       />
       <circle cx={cx} cy={cy} r={tireR * 0.22} fill={dark} />
-      {[0, 60, 120, 180, 240, 300].map((deg) => {
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
         const rad = (deg * Math.PI) / 180
         const x2 = cx + Math.cos(rad) * tireR * 0.5
         const y2 = cy + Math.sin(rad) * tireR * 0.5
@@ -87,7 +91,7 @@ function SideWheel({
             x2={x2}
             y2={y2}
             stroke={dark}
-            strokeWidth={heightMm * 0.008}
+            strokeWidth={heightMm * 0.007}
             strokeLinecap="round"
           />
         )
@@ -126,6 +130,21 @@ function OrthoWheel({
         strokeWidth={heightMm * 0.01}
       />
       <circle cx={cx} cy={cy} r={tireR * 0.2} fill={dark} />
+      {[0, 60, 120, 180, 240, 300].map((deg) => {
+        const rad = (deg * Math.PI) / 180
+        return (
+          <line
+            key={deg}
+            x1={cx}
+            y1={cy}
+            x2={cx + Math.cos(rad) * tireR * 0.48}
+            y2={cy + Math.sin(rad) * tireR * 0.48}
+            stroke={dark}
+            strokeWidth={heightMm * 0.007}
+            strokeLinecap="round"
+          />
+        )
+      })}
     </g>
   )
 }
@@ -137,151 +156,114 @@ function SideSilhouette({
   car: CarModel
   color: string
 }) {
-  const L = car.dimensions.lengthMm
-  const H = car.dimensions.heightMm
-  const { hoodRatio, cabinRatio, trunkRatio, roofSlope } = car.visual
-  const bodyType = car.bodyType
-  const clearance = resolveGroundClearanceMm(car)
-  const { frontX, rearX, tireR } = axleLayout(car)
-  const rockerY = H - clearance
-  const dark = shade(color, -28)
-  const light = shade(color, 36)
-  const glass = '#9ec4d6'
-  const glassDark = '#6f96a8'
+  const geometry = sideProfileGeometry(car)
+  const features = sideProfileFeatures(car)
+  const paths = buildSideBodyPaths(car, geometry, features)
+  const {
+    lengthMm: L,
+    heightMm: H,
+    groundY,
+    rockerY,
+    frontX,
+    rearX,
+    tireR,
+    clearanceMm,
+  } = geometry
+  const {
+    style,
+    squaredWheelArches,
+    roofRails,
+    rearSpareTire,
+    pickupBed,
+    bodyType,
+  } = features
+  const { bodyPath, windowPath, beltLinePath, bodyCreasePath, cabinRoofY, hoodY, trunkY, windshieldX } =
+    paths
+
+  const dark = shadeHex(color, -28)
+  const light = shadeHex(color, 36)
+  const glass = '#7fa8bc'
+  const glassDark = '#4f7386'
   const chrome = '#d7e0e6'
   const tire = '#1a1f24'
   const rim = '#c5ced6'
+  const pillar = shadeHex(color, -40)
 
-  const hoodEnd = L * hoodRatio
-  const cabinEnd = hoodEnd + L * cabinRatio
-  const trunkStart = cabinEnd
-  // Normalize in case ratios don't sum to 1.
-  void trunkRatio
-
-  const roofDrop = roofSlope * H * 0.18
-  const cabinRoofY = H * (bodyType === 'suv' || bodyType === 'minivan' || bodyType === 'pickup' ? 0.08 : 0.12)
-  const hoodY = rockerY - H * (bodyType === 'coupe' ? 0.38 : 0.42)
-  const trunkY =
-    bodyType === 'pickup'
-      ? rockerY - H * 0.28
-      : rockerY - H * (bodyType === 'hatch' || bodyType === 'wagon' ? 0.48 : 0.4)
-
-  const windshieldX = hoodEnd * 0.92
-  const rearGlassX = bodyType === 'pickup' ? trunkStart : cabinEnd - L * 0.04
-
-  const aPillarTopX = windshieldX + L * 0.04
-  const cPillarTopX = rearGlassX - L * 0.02
-
-  // Body outer path (facing left: x=0 is front bumper).
-  const bodyPath = (() => {
-    const noseY = rockerY - H * 0.22
-    const bumperLip = rockerY - H * 0.08
-    const rearBumper = rockerY - H * 0.1
-
-    if (bodyType === 'pickup') {
-      const cabinRear = trunkStart
-      const bedFloor = rockerY - H * 0.22
-      const bedRail = rockerY - H * 0.34
-      return [
-        `M 0 ${bumperLip}`,
-        `L 0 ${noseY}`,
-        `Q ${L * 0.04} ${hoodY} ${windshieldX * 0.85} ${hoodY}`,
-        `L ${aPillarTopX} ${cabinRoofY}`,
-        `L ${cabinRear - L * 0.02} ${cabinRoofY + roofDrop * 0.3}`,
-        `L ${cabinRear} ${bedRail}`,
-        `L ${L - L * 0.02} ${bedRail}`,
-        `L ${L} ${bedFloor}`,
-        `L ${L} ${rearBumper}`,
-        `L ${L * 0.98} ${rockerY}`,
-        `L ${L * 0.02} ${rockerY}`,
-        'Z',
-      ].join(' ')
-    }
-
-    if (bodyType === 'coupe') {
-      return [
-        `M 0 ${bumperLip}`,
-        `L 0 ${noseY}`,
-        `Q ${L * 0.06} ${hoodY + H * 0.02} ${windshieldX} ${hoodY}`,
-        `Q ${aPillarTopX} ${cabinRoofY + roofDrop * 0.4} ${(hoodEnd + cabinEnd) / 2} ${cabinRoofY}`,
-        `Q ${cPillarTopX} ${cabinRoofY + roofDrop} ${trunkStart + L * 0.04} ${trunkY}`,
-        `Q ${L * 0.92} ${trunkY + H * 0.04} ${L} ${rearBumper}`,
-        `L ${L * 0.98} ${rockerY}`,
-        `L ${L * 0.02} ${rockerY}`,
-        'Z',
-      ].join(' ')
-    }
-
-    if (bodyType === 'suv' || bodyType === 'minivan' || bodyType === 'wagon') {
-      const rearRoof = cabinRoofY + roofDrop * (bodyType === 'wagon' ? 0.2 : 0.35)
-      return [
-        `M 0 ${bumperLip}`,
-        `L 0 ${noseY}`,
-        `Q ${L * 0.05} ${hoodY} ${windshieldX} ${hoodY}`,
-        `L ${aPillarTopX} ${cabinRoofY}`,
-        `L ${cPillarTopX} ${rearRoof}`,
-        `L ${cabinEnd + L * 0.02} ${trunkY}`,
-        `L ${L} ${rearBumper}`,
-        `L ${L * 0.98} ${rockerY}`,
-        `L ${L * 0.02} ${rockerY}`,
-        'Z',
-      ].join(' ')
-    }
-
-    // hatch / sedan default
-    const bootY = bodyType === 'sedan' ? trunkY : cabinRoofY + H * 0.22 + roofDrop
-    return [
-      `M 0 ${bumperLip}`,
-      `L 0 ${noseY}`,
-      `Q ${L * 0.05} ${hoodY} ${windshieldX} ${hoodY}`,
-      `L ${aPillarTopX} ${cabinRoofY}`,
-      `L ${cPillarTopX} ${cabinRoofY + roofDrop * 0.5}`,
-      bodyType === 'sedan'
-        ? `L ${trunkStart + L * 0.02} ${bootY} L ${L * 0.96} ${bootY} L ${L} ${rearBumper}`
-        : `L ${L * 0.94} ${bootY} L ${L} ${rearBumper}`,
-      `L ${L * 0.98} ${rockerY}`,
-      `L ${L * 0.02} ${rockerY}`,
-      'Z',
-    ].join(' ')
-  })()
-
-  const windowPath = (() => {
-    const top = cabinRoofY + H * 0.04
-    const bottom = hoodY + H * 0.02
-    if (bodyType === 'pickup') {
-      return [
-        `M ${aPillarTopX + L * 0.01} ${top}`,
-        `L ${trunkStart - L * 0.04} ${top + roofDrop * 0.2}`,
-        `L ${trunkStart - L * 0.02} ${bottom}`,
-        `L ${windshieldX + L * 0.02} ${bottom}`,
-        'Z',
-      ].join(' ')
-    }
-    return [
-      `M ${aPillarTopX + L * 0.01} ${top}`,
-      `L ${cPillarTopX - L * 0.01} ${top + roofDrop * 0.45}`,
-      `L ${rearGlassX - L * 0.01} ${bottom + H * 0.02}`,
-      `L ${windshieldX + L * 0.02} ${bottom}`,
-      'Z',
-    ].join(' ')
-  })()
-
-  const groundY = H
+  // A / B / C pillar hints over the greenhouse
+  const pillarStroke = H * 0.01
+  const aPillarX = windshieldX + L * 0.035
+  const bPillarX = (geometry.hoodEnd + geometry.cabinEnd) / 2
+  const cPillarX = paths.rearGlassX - L * 0.03
 
   return (
-    <g>
-      <path d={bodyPath} fill={color} stroke={dark} strokeWidth={H * 0.01} strokeLinejoin="round" />
-      <path d={windowPath} fill={glass} stroke={glassDark} strokeWidth={H * 0.006} opacity={0.92} />
-      {/* Door crease */}
+    <g
+      data-testid="side-silhouette"
+      data-profile-style={style ?? 'default'}
+      data-clearance-mm={clearanceMm}
+      data-rocker-y={rockerY}
+      data-front-axle={frontX}
+      data-rear-axle={rearX}
+      data-wheelbase-mm={rearX - frontX}
+      data-spare-tire={rearSpareTire ? 'true' : 'false'}
+      data-roof-rails={roofRails ? 'true' : 'false'}
+    >
       <path
-        d={`M ${(hoodEnd + cabinEnd) / 2} ${cabinRoofY + H * 0.08} L ${(hoodEnd + cabinEnd) / 2} ${rockerY - H * 0.04}`}
+        d={bodyPath}
+        fill={color}
+        stroke={dark}
+        strokeWidth={H * 0.01}
+        strokeLinejoin="round"
+      />
+      <path
+        d={windowPath}
+        fill={glass}
+        stroke={glassDark}
+        strokeWidth={H * 0.006}
+        opacity={0.9}
+        data-testid="greenhouse"
+      />
+      {/* Pillars */}
+      <line
+        x1={aPillarX}
+        y1={cabinRoofY + H * 0.05}
+        x2={windshieldX + L * 0.02}
+        y2={hoodY + H * 0.02}
+        stroke={pillar}
+        strokeWidth={pillarStroke}
+        opacity={0.55}
+        data-testid="pillar-a"
+      />
+      <line
+        x1={bPillarX}
+        y1={cabinRoofY + H * 0.05}
+        x2={bPillarX}
+        y2={hoodY + H * 0.02}
+        stroke={pillar}
+        strokeWidth={pillarStroke * 0.9}
+        opacity={0.45}
+        data-testid="pillar-b"
+      />
+      {!pickupBed && (
+        <line
+          x1={cPillarX}
+          y1={cabinRoofY + H * 0.06}
+          x2={cPillarX + L * 0.02}
+          y2={hoodY + H * 0.04}
+          stroke={pillar}
+          strokeWidth={pillarStroke}
+          opacity={0.5}
+          data-testid="pillar-c"
+        />
+      )}
+      <path
+        d={bodyCreasePath}
         stroke={dark}
         strokeWidth={H * 0.006}
         opacity={0.35}
+        data-testid="body-crease"
       />
-      {/* Belt line highlight */}
       <path
-        d={`M ${L * 0.08} ${hoodY + H * 0.04} L ${L * 0.9} ${hoodY + H * 0.06}`}
+        d={beltLinePath}
         stroke={light}
         strokeWidth={H * 0.008}
         opacity={0.35}
@@ -296,6 +278,7 @@ function SideSilhouette({
         fill={chrome}
         stroke={dark}
         strokeWidth={H * 0.005}
+        data-testid="side-headlight"
       />
       {/* Taillight */}
       <rect
@@ -307,6 +290,7 @@ function SideSilhouette({
         fill="#c23b3b"
         stroke={dark}
         strokeWidth={H * 0.004}
+        data-testid="side-taillight"
       />
       {/* Side mirror */}
       <ellipse
@@ -315,23 +299,80 @@ function SideSilhouette({
         rx={L * 0.022}
         ry={H * 0.028}
         fill={dark}
+        data-testid="side-mirror"
       />
-      {bodyType === 'pickup' && (
-        <g>
+      {roofRails && (
+        <g data-testid="roof-rails">
+          <line
+            x1={geometry.hoodEnd + L * 0.04}
+            y1={cabinRoofY + H * 0.015}
+            x2={geometry.cabinEnd - L * 0.04}
+            y2={cabinRoofY + H * 0.015}
+            stroke={dark}
+            strokeWidth={H * 0.012}
+            strokeLinecap="round"
+            opacity={0.7}
+          />
+          <line
+            x1={geometry.hoodEnd + L * 0.06}
+            y1={cabinRoofY - H * 0.005}
+            x2={geometry.hoodEnd + L * 0.06}
+            y2={cabinRoofY + H * 0.02}
+            stroke={dark}
+            strokeWidth={H * 0.008}
+          />
+          <line
+            x1={geometry.cabinEnd - L * 0.06}
+            y1={cabinRoofY - H * 0.005}
+            x2={geometry.cabinEnd - L * 0.06}
+            y2={cabinRoofY + H * 0.02}
+            stroke={dark}
+            strokeWidth={H * 0.008}
+          />
+        </g>
+      )}
+      {pickupBed && (
+        <g data-testid="pickup-bed">
           <path
-            d={`M ${trunkStart + L * 0.01} ${rockerY - H * 0.22} L ${L - L * 0.03} ${rockerY - H * 0.22}`}
+            d={`M ${geometry.trunkStart + L * 0.01} ${rockerY - H * 0.22} L ${L - L * 0.03} ${rockerY - H * 0.22}`}
             stroke={dark}
             strokeWidth={H * 0.01}
             opacity={0.45}
           />
           <rect
-            x={trunkStart + L * 0.03}
-            y={rockerY - H * 0.33}
-            width={L * trunkRatio * 0.72}
+            x={geometry.trunkStart + L * 0.03}
+            y={rockerY - H * (features.ruggedPickup ? 0.36 : 0.33)}
+            width={L * car.visual.trunkRatio * 0.72}
             height={H * 0.1}
             rx={H * 0.015}
             fill={dark}
             opacity={0.25}
+          />
+        </g>
+      )}
+      {rearSpareTire && (
+        <g data-testid="rear-spare-tire">
+          <circle
+            cx={L - tireR * 0.55}
+            cy={rockerY - H * 0.28}
+            r={tireR * 0.72}
+            fill={tire}
+            stroke={dark}
+            strokeWidth={H * 0.008}
+          />
+          <circle
+            cx={L - tireR * 0.55}
+            cy={rockerY - H * 0.28}
+            r={tireR * 0.38}
+            fill={rim}
+            stroke={dark}
+            strokeWidth={H * 0.006}
+          />
+          <circle
+            cx={L - tireR * 0.55}
+            cy={rockerY - H * 0.28}
+            r={tireR * 0.12}
+            fill={dark}
           />
         </g>
       )}
@@ -344,6 +385,7 @@ function SideSilhouette({
         tire={tire}
         rim={rim}
         dark={dark}
+        squared={squaredWheelArches}
       />
       <SideWheel
         cx={rearX}
@@ -354,7 +396,19 @@ function SideSilhouette({
         tire={tire}
         rim={rim}
         dark={dark}
+        squared={squaredWheelArches}
       />
+      {/* Ground-clearance hint band (very subtle, helps overlay readability) */}
+      <rect
+        x={L * 0.02}
+        y={rockerY}
+        width={L * 0.96}
+        height={Math.max(clearanceMm * 0.15, H * 0.008)}
+        fill={dark}
+        opacity={0.12}
+        data-testid="clearance-band"
+      />
+      <title>{`${car.brand} ${car.model} · ${bodyType}${style ? ` / ${style}` : ''}`}</title>
     </g>
   )
 }
@@ -368,29 +422,32 @@ function OrthoSilhouette({
   view: 'front' | 'rear'
   color: string
 }) {
-  const W = car.dimensions.widthWithMirrorsMm ?? car.dimensions.widthMm
-  const bodyW = car.dimensions.widthMm
-  const H = car.dimensions.heightMm
-  const clearance = resolveGroundClearanceMm(car)
-  const tireR = defaultTireDiameterMm(car) / 2
-  const dark = shade(color, -28)
-  const light = shade(color, 36)
-  const glass = '#9ec4d6'
+  const ortho = orthoProfileGeometry(car)
+  const {
+    spanMm: W,
+    bodyWidthMm: bodyW,
+    heightMm: H,
+    groundY,
+    rockerY,
+    bodyLeft,
+    bodyRight,
+    mirrorSpan,
+    tireR,
+    wheelLeft,
+    wheelRight,
+    tallStance,
+    closedGrille,
+    clearanceMm,
+  } = ortho
+  const features = sideProfileFeatures(car)
+  const dark = shadeHex(color, -28)
+  const light = shadeHex(color, 36)
+  const glass = '#7fa8bc'
   const tire = '#1a1f24'
   const rim = '#c5ced6'
-  const bodyType: BodyType = car.bodyType
 
-  const bodyLeft = (W - bodyW) / 2
-  const bodyRight = bodyLeft + bodyW
-  const mirrorSpan = (W - bodyW) / 2
-  const rockerY = H - clearance
-  const roofY = H * (bodyType === 'suv' || bodyType === 'minivan' || bodyType === 'pickup' ? 0.06 : 0.1)
-  const shoulderY = H * 0.38
-  const groundY = H
-
-  const track = bodyW * 0.78
-  const wheelLeft = W / 2 - track / 2
-  const wheelRight = W / 2 + track / 2
+  const roofY = H * (tallStance ? 0.05 : 0.1)
+  const shoulderY = H * (tallStance ? 0.36 : 0.38)
 
   const bodyPath = [
     `M ${bodyLeft + bodyW * 0.08} ${rockerY}`,
@@ -414,12 +471,20 @@ function OrthoSilhouette({
 
   const lightY = shoulderY + H * 0.06
   const lightFill = view === 'front' ? '#e8f0f4' : '#c23b3b'
+  const skidPlate = tallStance && (car.bodyType === 'suv' || car.bodyType === 'pickup')
 
   return (
-    <g>
-      {/* Mirrors */}
+    <g
+      data-testid="ortho-silhouette"
+      data-profile-style={features.style ?? 'default'}
+      data-grille={closedGrille ? 'ev' : 'combustion'}
+      data-clearance-mm={clearanceMm}
+      data-span-mm={W}
+      data-body-width-mm={bodyW}
+      data-tall-stance={tallStance ? 'true' : 'false'}
+    >
       {mirrorSpan > 0 && (
-        <g>
+        <g data-testid="ortho-mirrors">
           <rect
             x={0}
             y={shoulderY - H * 0.02}
@@ -438,8 +503,14 @@ function OrthoSilhouette({
           />
         </g>
       )}
-      <path d={bodyPath} fill={color} stroke={dark} strokeWidth={H * 0.01} strokeLinejoin="round" />
-      <path d={glassPath} fill={glass} opacity={0.9} />
+      <path
+        d={bodyPath}
+        fill={color}
+        stroke={dark}
+        strokeWidth={H * 0.01}
+        strokeLinejoin="round"
+      />
+      <path d={glassPath} fill={glass} opacity={0.9} data-testid="ortho-glass" />
       {/* Bumper / grille or rear panel */}
       <rect
         x={bodyLeft + bodyW * 0.18}
@@ -447,21 +518,61 @@ function OrthoSilhouette({
         width={bodyW * 0.64}
         height={H * 0.08}
         rx={H * 0.015}
-        fill={view === 'front' ? dark : shade(color, -12)}
+        fill={view === 'front' ? dark : shadeHex(color, -12)}
         opacity={0.85}
+        data-testid="ortho-bumper"
       />
-      {view === 'front' && (
+      {view === 'front' &&
+        (closedGrille ? (
+          <rect
+            x={bodyLeft + bodyW * 0.28}
+            y={rockerY - H * 0.125}
+            width={bodyW * 0.44}
+            height={H * 0.04}
+            rx={H * 0.012}
+            fill={shadeHex(color, -8)}
+            stroke={light}
+            strokeWidth={H * 0.004}
+            opacity={0.85}
+            data-testid="ev-grille"
+          />
+        ) : (
+          <g data-testid="combustion-grille">
+            <rect
+              x={bodyLeft + bodyW * 0.3}
+              y={rockerY - H * 0.12}
+              width={bodyW * 0.4}
+              height={H * 0.035}
+              rx={H * 0.008}
+              fill={light}
+              opacity={0.5}
+            />
+            {[0.34, 0.42, 0.5, 0.58].map((frac) => (
+              <line
+                key={frac}
+                x1={bodyLeft + bodyW * frac}
+                y1={rockerY - H * 0.115}
+                x2={bodyLeft + bodyW * frac}
+                y2={rockerY - H * 0.09}
+                stroke={dark}
+                strokeWidth={H * 0.004}
+                opacity={0.55}
+              />
+            ))}
+          </g>
+        ))}
+      {skidPlate && (
         <rect
-          x={bodyLeft + bodyW * 0.3}
-          y={rockerY - H * 0.12}
-          width={bodyW * 0.4}
+          x={bodyLeft + bodyW * 0.28}
+          y={rockerY - H * 0.04}
+          width={bodyW * 0.44}
           height={H * 0.035}
           rx={H * 0.008}
-          fill={light}
-          opacity={0.5}
+          fill={shadeHex(color, -18)}
+          opacity={0.7}
+          data-testid="skid-plate"
         />
       )}
-      {/* Lights */}
       <ellipse
         cx={bodyLeft + bodyW * 0.18}
         cy={lightY}
@@ -470,6 +581,7 @@ function OrthoSilhouette({
         fill={lightFill}
         stroke={dark}
         strokeWidth={H * 0.005}
+        data-testid="ortho-light-left"
       />
       <ellipse
         cx={bodyRight - bodyW * 0.18}
@@ -479,6 +591,7 @@ function OrthoSilhouette({
         fill={lightFill}
         stroke={dark}
         strokeWidth={H * 0.005}
+        data-testid="ortho-light-right"
       />
       <OrthoWheel
         cx={wheelLeft}
@@ -525,6 +638,7 @@ function SilhouetteSvg({
   className?: string
   aria: string
 }) {
+  const style = sideProfileFeatures(car).style
   return (
     <svg
       className={className}
@@ -538,6 +652,7 @@ function SilhouetteSvg({
       data-width-px={widthPx}
       data-height-px={heightPx}
       data-body-type={car.bodyType}
+      data-profile-style={style ?? 'default'}
       data-render-mode="silhouette"
       style={{ display: 'block', opacity, overflow: 'visible' }}
       xmlns="http://www.w3.org/2000/svg"
@@ -555,6 +670,7 @@ function SilhouetteSvg({
  * True-to-scale car graphic: transparent cutout photo aligned to the
  * millimeter bounding box when available, otherwise a detailed proportional
  * SVG silhouette. Broken/offline images fall back to the silhouette.
+ * Pass `preferSilhouette` to force the vector profile (Auto / Silhueta toggle).
  */
 export function CarGraphic({
   car,
@@ -564,12 +680,13 @@ export function CarGraphic({
   opacity = 1,
   className,
   label,
+  preferSilhouette = false,
 }: CarGraphicProps) {
   const fill = color ?? car.visual.defaultColor
   const { widthMm, heightMm } = graphicSizeMm(car, view)
   const widthPx = widthMm * scale
   const heightPx = heightMm * scale
-  const photo = imageUrlForView(car, view)
+  const photo = preferSilhouette ? undefined : imageUrlForView(car, view)
   const aria = label ?? `${car.brand} ${car.model} — vista ${view}`
   // Track the concrete URL that failed so a new/repair URL retries cleanly
   // without resetting state inside an effect.

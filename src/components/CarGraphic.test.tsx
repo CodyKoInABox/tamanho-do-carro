@@ -135,4 +135,125 @@ describe('CarGraphic', () => {
       'pickup',
     )
   })
+
+  it('positions side wheels from wheelbaseMm and rocker from groundClearanceMm', () => {
+    const tank = getCarById('gwm-tank-300')!
+    const { container } = render(
+      <CarGraphic car={tank} view="side" scale={0.05} />,
+    )
+    const side = container.querySelector('[data-testid="side-silhouette"]')
+    expect(side).not.toBeNull()
+    expect(side).toHaveAttribute(
+      'data-wheelbase-mm',
+      String(tank.dimensions.wheelbaseMm),
+    )
+    expect(side).toHaveAttribute(
+      'data-clearance-mm',
+      String(tank.dimensions.groundClearanceMm),
+    )
+    const expectedRocker =
+      tank.dimensions.heightMm - tank.dimensions.groundClearanceMm!
+    expect(Number(side!.getAttribute('data-rocker-y'))).toBe(expectedRocker)
+    expect(
+      Number(side!.getAttribute('data-rear-axle')) -
+        Number(side!.getAttribute('data-front-axle')),
+    ).toBe(tank.dimensions.wheelbaseMm)
+  })
+
+  it('renders off-road SUV spare tire, roof rails and squared arches', () => {
+    const tank = getCarById('gwm-tank-300')!
+    const { container } = render(
+      <CarGraphic car={tank} view="side" scale={0.05} />,
+    )
+    const svg = container.querySelector('svg')
+    expect(svg).toHaveAttribute('data-profile-style', 'suv-offroad')
+    expect(
+      container.querySelector('[data-testid="rear-spare-tire"]'),
+    ).not.toBeNull()
+    expect(container.querySelector('[data-testid="roof-rails"]')).not.toBeNull()
+    expect(
+      container.querySelectorAll('[data-arch="squared"]').length,
+    ).toBeGreaterThan(0)
+  })
+
+  it('renders coupe-SUV sloping profile without a spare tire', () => {
+    const fastback = getCarById('fiat-fastback')!
+    const { container } = render(
+      <CarGraphic car={fastback} view="side" scale={0.06} />,
+    )
+    expect(container.querySelector('svg')).toHaveAttribute(
+      'data-profile-style',
+      'suv-coupe',
+    )
+    expect(
+      container.querySelector('[data-testid="rear-spare-tire"]'),
+    ).toBeNull()
+    expect(container.querySelector('[data-testid="greenhouse"]')).not.toBeNull()
+    expect(container.querySelector('[data-testid="pillar-a"]')).not.toBeNull()
+  })
+
+  it('renders pickup bed details for midsize pickups', () => {
+    const { container } = render(
+      <CarGraphic car={shark} view="side" scale={0.05} />,
+    )
+    expect(container.querySelector('svg')).toHaveAttribute(
+      'data-profile-style',
+      'pickup-midsize',
+    )
+    expect(container.querySelector('[data-testid="pickup-bed"]')).not.toBeNull()
+  })
+
+  it('renders a closed EV grille on the front view for electric cars', () => {
+    const { container } = render(
+      <CarGraphic car={dolphinMini} view="front" scale={0.08} />,
+    )
+    const ortho = container.querySelector('[data-testid="ortho-silhouette"]')
+    expect(ortho).toHaveAttribute('data-grille', 'ev')
+    expect(container.querySelector('[data-testid="ev-grille"]')).not.toBeNull()
+    expect(
+      container.querySelector('[data-testid="combustion-grille"]'),
+    ).toBeNull()
+    expect(ortho).toHaveAttribute(
+      'data-span-mm',
+      String(
+        dolphinMini.dimensions.widthWithMirrorsMm ??
+          dolphinMini.dimensions.widthMm,
+      ),
+    )
+  })
+
+  it('renders a combustion grille for non-EV cars', () => {
+    const { container } = render(
+      <CarGraphic car={kwid} view="front" scale={0.1} />,
+    )
+    expect(
+      container.querySelector('[data-testid="ortho-silhouette"]'),
+    ).toHaveAttribute('data-grille', 'combustion')
+    expect(
+      container.querySelector('[data-testid="combustion-grille"]'),
+    ).not.toBeNull()
+  })
+
+  it('forces the SVG silhouette when preferSilhouette is set', () => {
+    const carWithPhoto = {
+      ...kwid,
+      visual: {
+        ...kwid.visual,
+        sideImageUrl: 'https://example.com/kwid-side.png',
+      },
+    }
+    const { container } = render(
+      <CarGraphic
+        car={carWithPhoto}
+        view="side"
+        scale={0.12}
+        preferSilhouette
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('svg')).toHaveAttribute(
+      'data-render-mode',
+      'silhouette',
+    )
+  })
 })
