@@ -8,6 +8,7 @@ import {
 } from './components/ComparisonCanvas'
 import { GarageFitChecker } from './components/GarageFitChecker'
 import { MinhaGaragem } from './components/MinhaGaragem'
+import { MultiCarLineup } from './components/MultiCarLineup'
 import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
@@ -31,7 +32,7 @@ import {
 } from './lib/urlState'
 import type { CarModel } from './types/car'
 
-type AppMode = 'compare' | 'explore'
+type AppMode = 'compare' | 'lineup' | 'explore'
 
 function resolvePair(car1Id: string, car2Id: string): [CarModel, CarModel] | null {
   const a = getCarById(car1Id)
@@ -199,7 +200,7 @@ function App() {
           </div>
 
           <nav
-            className="flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1"
+            className="flex gap-1 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-1"
             aria-label="Modo principal"
             data-testid="app-mode-tabs"
           >
@@ -208,6 +209,12 @@ function App() {
               onClick={() => setAppMode('compare')}
               label="Comparar"
               testId="tab-compare"
+            />
+            <ModeTab
+              active={appMode === 'lineup'}
+              onClick={() => setAppMode('lineup')}
+              label="Linha (até 4)"
+              testId="tab-lineup"
             />
             <ModeTab
               active={appMode === 'explore'}
@@ -227,6 +234,10 @@ function App() {
             savedCarIds={savedCarIds}
             onToggleSaved={handleToggleSaved}
           />
+        ) : appMode === 'lineup' ? (
+          <div className="animate-fade-up-delay flex flex-1 flex-col">
+            <MultiCarLineup />
+          </div>
         ) : (
           <section
             aria-labelledby="comparacao-titulo"
@@ -348,8 +359,8 @@ function ModeTab({
       data-testid={testId}
       className={
         active
-          ? 'flex-1 rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-[var(--color-on-accent)]'
-          : 'flex-1 rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-muted)] transition hover:text-[var(--color-ink)]'
+          ? 'flex-1 whitespace-nowrap rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-[var(--color-on-accent)]'
+          : 'flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-muted)] transition hover:text-[var(--color-ink)]'
       }
     >
       {label}
