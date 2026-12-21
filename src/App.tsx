@@ -185,6 +185,7 @@ function App() {
         view: lineupView,
         layout: lineupLayoutToParam(lineupLayout),
       },
+      garage: initial.garage,
     })
   }, [
     appMode,
@@ -195,6 +196,7 @@ function App() {
     lineupCarIds,
     lineupView,
     lineupLayout,
+    initial.garage,
   ])
 
   function rememberComparison(next1: string, next2: string) {

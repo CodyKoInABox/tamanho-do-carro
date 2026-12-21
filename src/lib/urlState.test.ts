@@ -1,22 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { comparisonPresets, DEFAULT_LINEUP_CAR_IDS } from '../data/presets'
+import { DEFAULT_BR_PARKING_SPOT } from './dimensions'
 import {
   appModeToTab,
   appTabToMode,
+  buildGarageShareableUrl,
   buildLineupShareableUrl,
   buildShareableUrl,
+  GARAGE_URL_BOUNDS,
   getDefaultAppState,
   getDefaultComparisonState,
+  getDefaultGarageState,
   getDefaultLineupState,
   lineupLayoutFromParam,
   lineupLayoutToParam,
   parseAppState,
   parseComparisonState,
+  parseGarageState,
   parseLineupCarIds,
   parseLineupState,
   pickRandomCarPair,
   serializeAppState,
   serializeComparisonState,
+  serializeGarageState,
   serializeLineupState,
   syncAppUrl,
   syncComparisonUrl,
@@ -420,6 +426,7 @@ describe('syncAppUrl', () => {
         view: 'front',
         layout: 'row',
       },
+      garage: getDefaultGarageState(),
     })
     expect(window.location.search).toBe(
       '?tab=linha&cars=toyota-hilux%2Cbyd-shark&lview=front&llayout=row',
@@ -436,11 +443,145 @@ describe('syncAppUrl', () => {
         mode: 'overlay',
       },
       lineup: getDefaultLineupState(),
+      garage: getDefaultGarageState(),
     })
     expect(window.location.search).toBe(
       '?c1=byd-dolphin-mini&c2=renault-kwid&view=side&mode=overlay',
     )
     expect(window.location.search).not.toContain('tab=')
+  })
+})
+
+describe('parseGarageState / serializeGarageState', () => {
+  it('defaults to the Brazilian vaga padrão with mirrors open', () => {
+    expect(getDefaultGarageState()).toEqual({
+      lengthMm: DEFAULT_BR_PARKING_SPOT.lengthMm,
+      widthMm: DEFAULT_BR_PARKING_SPOT.widthMm,
+      heightMm: DEFAULT_BR_PARKING_SPOT.heightMm,
+      foldMirrors: false,
+    })
+    expect(parseGarageState('')).toEqual(getDefaultGarageState())
+  })
+
+  it('parses gl/gw/gh/fold query params', () => {
+    expect(parseGarageState('?gl=4500&gw=2200&gh=2100&fold=1')).toEqual({
+      lengthMm: 4500,
+      widthMm: 2200,
+      heightMm: 2100,
+      foldMirrors: true,
+    })
+  })
+
+  it('rejects out-of-bounds and non-integer garage dimensions', () => {
+    const defaults = getDefaultGarageState()
+    expect(
+      parseGarageState(
+        `?gl=${GARAGE_URL_BOUNDS.lengthMm.min - 1}&gw=${GARAGE_URL_BOUNDS.widthMm.max + 1}&gh=abc`,
+      ),
+    ).toEqual(defaults)
+    expect(parseGarageState('?gl=4500.5&gw=2200.2')).toEqual({
+      ...defaults,
+      // invalid floats fall back; valid siblings still apply when in range —
+      // but both invalid here ⇒ defaults for length/width
+      lengthMm: defaults.lengthMm,
+      widthMm: defaults.widthMm,
+    })
+    expect(parseGarageState('?gl=5500&gw=99999')).toEqual({
+      ...defaults,
+      lengthMm: 5500,
+    })
+  })
+
+  it('treats gh=0 as height disabled (null)', () => {
+    expect(parseGarageState('?gl=5000&gw=2500&gh=0').heightMm).toBeNull()
+    expect(parseGarageState('?gh=').heightMm).toBeNull()
+  })
+
+  it('round-trips garage state through serialize/parse', () => {
+    const original = {
+      lengthMm: 4800,
+      widthMm: 2350,
+      heightMm: 2150,
+      foldMirrors: true,
+    }
+    expect(parseGarageState(serializeGarageState(original))).toEqual(original)
+
+    const noHeight = {
+      lengthMm: 5000,
+      widthMm: 2500,
+      heightMm: null,
+      foldMirrors: false,
+    }
+    const serialized = serializeGarageState(noHeight)
+    expect(serialized).toContain('gh=0')
+    expect(serialized).not.toContain('fold=')
+    expect(parseGarageState(serialized)).toEqual(noHeight)
+  })
+
+  it('parses and serializes tab=garagem with garage + comparison params', () => {
+    const parsed = parseAppState(
+      '?tab=garagem&c1=byd-dolphin-mini&c2=renault-kwid&view=side&mode=overlay&gl=4500&gw=2200&gh=2100&fold=1',
+    )
+    expect(parsed.tab).toBe('garagem')
+    expect(parsed.garage).toEqual({
+      lengthMm: 4500,
+      widthMm: 2200,
+      heightMm: 2100,
+      foldMirrors: true,
+    })
+    expect(parsed.comparison.car1Id).toBe('byd-dolphin-mini')
+
+    const query = serializeAppState(parsed)
+    const params = new URLSearchParams(query)
+    expect(params.get('tab')).toBe('garagem')
+    expect(params.get('gl')).toBe('4500')
+    expect(params.get('gw')).toBe('2200')
+    expect(params.get('gh')).toBe('2100')
+    expect(params.get('fold')).toBe('1')
+    expect(params.get('c1')).toBe('byd-dolphin-mini')
+    expect(params.get('c2')).toBe('renault-kwid')
+  })
+
+  it('builds an absolute garage share URL', () => {
+    const url = buildGarageShareableUrl(
+      {
+        lengthMm: 4500,
+        widthMm: 2200,
+        heightMm: 2100,
+        foldMirrors: true,
+      },
+      {
+        car1Id: 'byd-dolphin-mini',
+        car2Id: 'renault-kwid',
+        view: 'side',
+        mode: 'overlay',
+      },
+      'https://example.com',
+      '/app/',
+    )
+    expect(url).toContain('tab=garagem')
+    expect(url).toContain('gl=4500')
+    expect(url).toContain('gw=2200')
+    expect(url).toContain('gh=2100')
+    expect(url).toContain('fold=1')
+    expect(url).toContain('c1=byd-dolphin-mini')
+  })
+
+  it('does not leak garage params into comparar serialization', () => {
+    const query = serializeAppState({
+      tab: 'comparar',
+      comparison: getDefaultComparisonState(),
+      lineup: getDefaultLineupState(),
+      garage: {
+        lengthMm: 4500,
+        widthMm: 2200,
+        heightMm: 2100,
+        foldMirrors: true,
+      },
+    })
+    expect(query).not.toContain('gl=')
+    expect(query).not.toContain('fold=')
+    expect(query).not.toContain('tab=')
   })
 })
 
@@ -456,6 +597,7 @@ describe('layout / tab helpers', () => {
     expect(appTabToMode('comparar')).toBe('compare')
     expect(appTabToMode('linha')).toBe('lineup')
     expect(appTabToMode('catalogo')).toBe('explore')
+    expect(appTabToMode('garagem')).toBe('compare')
     expect(appModeToTab('compare')).toBe('comparar')
     expect(appModeToTab('lineup')).toBe('linha')
     expect(appModeToTab('explore')).toBe('catalogo')
