@@ -110,8 +110,12 @@ export interface ScaleReferenceViewBox {
 
 export interface ScaleReferencePath {
   viewBox: ScaleReferenceViewBox
-  /** SVG path `d` in viewBox units; feet / contact sit on y = viewBox.height. */
-  d: string
+  /**
+   * One or more SVG path `d` strings in viewBox units.
+   * Feet / tire contact sit on y = viewBox.height. Multiple parts let wheels
+   * and body read as clean filled silhouettes without wireframe gaps.
+   */
+  d: string | readonly string[]
 }
 
 export interface PersonDimensionsMm {
@@ -242,248 +246,241 @@ const PERSON_TOP_PATH: ScaleReferencePath = {
     'L140 382 Z',
 }
 
+/** Tire ring helper: outer circle minus inner hole (evenodd). */
+function wheelRing(cx: number, cy: number, outerR: number, innerR: number): string {
+  return (
+    `M${cx} ${cy - outerR} ` +
+    `A${outerR} ${outerR} 0 1 1 ${cx} ${cy + outerR} ` +
+    `A${outerR} ${outerR} 0 1 1 ${cx} ${cy - outerR} Z ` +
+    `M${cx} ${cy - innerR} ` +
+    `A${innerR} ${innerR} 0 1 0 ${cx} ${cy + innerR} ` +
+    `A${innerR} ${innerR} 0 1 0 ${cx} ${cy - innerR} Z`
+  )
+}
+
 /**
  * Honda CG 160–class street motorcycle — design box matches length×height
  * (2032 × 1086 mm). Wheels rest on y = 1086.
  */
 const MOTO_SIDE_PATH: ScaleReferencePath = {
   viewBox: { width: 2032, height: 1086 },
-  d:
-    // Rear wheel
-    'M380 786 A250 250 0 1 1 380 787 Z ' +
-    'M380 786 A140 140 0 1 0 380 787 Z ' +
-    // Front wheel
-    'M1620 786 A250 250 0 1 1 1620 787 Z ' +
-    'M1620 786 A140 140 0 1 0 1620 787 Z ' +
-    // Body / tank / seat / fenders
-    'M520 720 ' +
-    'L480 620 ' +
-    'C470 560 520 520 600 515 ' +
-    'L820 510 ' +
-    'C900 430 1020 390 1180 400 ' +
-    'L1320 415 ' +
-    'C1420 430 1480 480 1500 560 ' +
-    'L1520 620 ' +
-    'L1680 640 ' +
-    'C1760 650 1800 700 1780 760 ' +
-    'L1740 820 ' +
-    'L1480 800 ' +
-    'L1420 720 ' +
-    'L1280 700 ' +
-    'L1100 690 ' +
-    'L980 720 ' +
-    'L860 780 ' +
-    'L720 800 ' +
-    'L580 790 Z ' +
-    // Seat hump
-    'M700 515 ' +
-    'C760 470 880 455 980 470 ' +
-    'L1080 490 ' +
-    'L1040 530 ' +
-    'L860 545 ' +
-    'L720 540 Z ' +
-    // Handlebar
-    'M1480 420 ' +
-    'L1520 340 ' +
-    'L1580 320 ' +
-    'L1600 360 ' +
-    'L1540 390 ' +
-    'L1500 480 Z ' +
-    // Exhaust
-    'M560 780 ' +
-    'L420 820 ' +
-    'L400 860 ' +
-    'L560 840 Z',
+  d: [
+    wheelRing(420, 836, 250, 145),
+    wheelRing(1620, 836, 250, 145),
+    // One continuous street-bike outline (tank → seat → tail → engine → fork)
+    'M580 780 ' +
+      'L520 700 ' +
+      'C500 620 540 560 620 545 ' +
+      'L820 530 ' +
+      'C900 470 1040 430 1200 445 ' +
+      'L1380 470 ' +
+      'C1460 485 1520 540 1535 610 ' +
+      'L1550 680 ' +
+      'L1520 700 ' +
+      'L1480 740 ' +
+      'L1360 720 ' +
+      'L1180 705 ' +
+      'L1000 730 ' +
+      'L860 790 ' +
+      'L720 810 ' +
+      'L620 800 Z ' +
+      // Seat hump connected into tank
+      'M780 545 ' +
+      'C860 495 1000 485 1120 505 ' +
+      'L1160 545 ' +
+      'L1000 565 ' +
+      'L820 565 Z ' +
+      // Steering stem + bar (attached to fork crown)
+      'M1520 610 ' +
+      'L1545 480 ' +
+      'L1510 455 ' +
+      'L1580 430 ' +
+      'L1660 445 ' +
+      'L1650 485 ' +
+      'L1580 475 ' +
+      'L1565 620 Z ' +
+      // Front fender hint attached near fork
+      'M1545 700 ' +
+      'L1680 720 ' +
+      'L1690 770 ' +
+      'L1560 755 Z ' +
+      // Exhaust under engine, attached to rocker
+      'M620 800 ' +
+      'L430 850 ' +
+      'L420 890 ' +
+      'L640 850 Z',
+  ],
 }
 
 const MOTO_FRONT_PATH: ScaleReferencePath = {
   viewBox: { width: 739, height: 1086 },
-  d:
-    // Front wheel (foreshortened)
-    'M369.5 836 A200 200 0 1 1 369.5 837 Z ' +
-    'M369.5 836 A110 110 0 1 0 369.5 837 Z ' +
-    // Fork / headlight / bars / body
-    'M300 700 ' +
-    'L280 520 ' +
-    'L250 400 ' +
-    'L220 360 ' +
-    'L200 300 ' +
-    'L240 280 ' +
-    'L300 300 ' +
-    'L330 250 ' +
-    'L370 220 ' +
-    'L410 250 ' +
-    'L440 300 ' +
-    'L500 280 ' +
-    'L540 300 ' +
-    'L520 360 ' +
-    'L490 400 ' +
-    'L460 520 ' +
-    'L440 700 ' +
-    'L480 780 ' +
-    'L460 860 ' +
-    'L400 900 ' +
-    'L340 900 ' +
-    'L280 860 ' +
-    'L260 780 Z ' +
-    // Headlight
-    'M340 340 ' +
-    'C360 310 400 310 420 340 ' +
-    'C400 370 360 370 340 340 Z ' +
-    // Mirrors
-    'M200 290 L140 270 L145 250 L215 275 Z ' +
-    'M540 290 L600 270 L595 250 L525 275 Z',
+  d: [
+    wheelRing(369.5, 886, 200, 115),
+    // Body / fork / bars
+    'M300 760 ' +
+      'L275 560 ' +
+      'L245 420 ' +
+      'L210 360 ' +
+      'L185 300 ' +
+      'L240 275 ' +
+      'L300 295 ' +
+      'L330 240 ' +
+      'L369.5 210 ' +
+      'L410 240 ' +
+      'L440 295 ' +
+      'L500 275 ' +
+      'L555 300 ' +
+      'L530 360 ' +
+      'L495 420 ' +
+      'L465 560 ' +
+      'L440 760 ' +
+      'L490 840 ' +
+      'L460 920 ' +
+      'L400 955 ' +
+      'L340 955 ' +
+      'L280 920 ' +
+      'L250 840 Z ' +
+      // Headlight
+      'M330 330 C360 295 410 295 440 330 C410 365 360 365 330 330 Z ' +
+      // Mirrors
+      'M185 285 L120 255 L130 230 L210 270 Z ' +
+      'M555 285 L620 255 L610 230 L530 270 Z',
+  ],
 }
 
 const MOTO_REAR_PATH: ScaleReferencePath = {
   viewBox: { width: 739, height: 1086 },
-  d:
-    'M369.5 836 A200 200 0 1 1 369.5 837 Z ' +
-    'M369.5 836 A110 110 0 1 0 369.5 837 Z ' +
-    'M270 720 ' +
-    'L250 560 ' +
-    'L240 420 ' +
-    'L260 340 ' +
-    'L310 300 ' +
-    'L370 280 ' +
-    'L430 300 ' +
-    'L480 340 ' +
-    'L500 420 ' +
-    'L490 560 ' +
-    'L470 720 ' +
-    'L500 800 ' +
-    'L480 880 ' +
-    'L420 920 ' +
-    'L320 920 ' +
-    'L260 880 ' +
-    'L240 800 Z ' +
-    // Tail light
-    'M320 320 ' +
-    'L420 320 ' +
-    'L410 360 ' +
-    'L330 360 Z ' +
-    // Grab rail
-    'M250 480 L230 470 L235 450 L260 465 Z ' +
-    'M490 480 L510 470 L505 450 L480 465 Z',
+  d: [
+    wheelRing(369.5, 886, 200, 115),
+    'M265 760 ' +
+      'L245 560 ' +
+      'L235 420 ' +
+      'L260 330 ' +
+      'L320 290 ' +
+      'L369.5 270 ' +
+      'L420 290 ' +
+      'L480 330 ' +
+      'L505 420 ' +
+      'L495 560 ' +
+      'L475 760 ' +
+      'L510 840 ' +
+      'L480 930 ' +
+      'L420 965 ' +
+      'L320 965 ' +
+      'L260 930 ' +
+      'L230 840 Z ' +
+      // Tail light
+      'M315 315 L425 315 L415 360 L325 360 Z ' +
+      // Grab rails
+      'M240 470 L215 455 L225 430 L255 450 Z ' +
+      'M500 470 L525 455 L515 430 L485 450 Z',
+  ],
 }
 
 const MOTO_TOP_PATH: ScaleReferencePath = {
   viewBox: { width: 2032, height: 739 },
-  d:
-    // Wheels
-    'M380 369.5 A210 210 0 1 1 380 370.5 Z ' +
-    'M1620 369.5 A210 210 0 1 1 1620 370.5 Z ' +
-    // Chassis / tank / seat
+  d: [
+    wheelRing(420, 369.5, 210, 120),
+    wheelRing(1620, 369.5, 210, 120),
     'M560 300 ' +
-    'L700 250 ' +
-    'L1100 230 ' +
-    'L1400 250 ' +
-    'L1550 290 ' +
-    'L1680 320 ' +
-    'L1720 369.5 ' +
-    'L1680 420 ' +
-    'L1550 450 ' +
-    'L1400 490 ' +
-    'L1100 510 ' +
-    'L700 490 ' +
-    'L560 440 ' +
-    'L480 400 ' +
-    'L460 369.5 ' +
-    'L480 340 Z ' +
-    // Handlebars
-    'M1500 250 L1580 180 L1640 190 L1570 270 Z ' +
-    'M1500 490 L1580 560 L1640 550 L1570 470 Z ' +
-    // Seat
-    'M720 300 L1000 280 L1080 369.5 L1000 460 L720 440 Z',
+      'L720 245 ' +
+      'L1120 225 ' +
+      'L1420 245 ' +
+      'L1560 290 ' +
+      'L1700 325 ' +
+      'L1740 369.5 ' +
+      'L1700 415 ' +
+      'L1560 450 ' +
+      'L1420 495 ' +
+      'L1120 515 ' +
+      'L720 495 ' +
+      'L560 440 ' +
+      'L470 400 ' +
+      'L450 369.5 ' +
+      'L470 340 Z ' +
+      // Handlebars
+      'M1520 250 L1620 165 L1685 180 L1585 275 Z ' +
+      'M1520 490 L1620 575 L1685 560 L1585 465 Z ' +
+      // Seat
+      'M740 295 L1020 275 L1100 369.5 L1020 465 L740 445 Z',
+  ],
 }
 
 /**
  * Urban bicycle — design box matches length×height (1750 × 1050 mm).
+ * Frame tubes are thick filled polygons so the silhouette stays readable.
  */
 const BICYCLE_SIDE_PATH: ScaleReferencePath = {
   viewBox: { width: 1750, height: 1050 },
-  d:
-    // Rear wheel
-    'M320 730 A270 270 0 1 1 320 731 Z ' +
-    'M320 730 A160 160 0 1 0 320 731 Z ' +
-    // Front wheel
-    'M1430 730 A270 270 0 1 1 1430 731 Z ' +
-    'M1430 730 A160 160 0 1 0 1430 731 Z ' +
-    // Frame diamond
-    'M320 730 ' +
-    'L700 420 ' +
-    'L1100 420 ' +
-    'L1430 730 ' +
-    'L900 730 ' +
-    'L700 420 ' +
-    'M900 730 L700 560 ' +
-    'M1100 420 L900 730 ' +
-    // Seat tube / saddle
-    'M700 420 L680 300 ' +
-    'M620 300 L760 290 L750 320 L630 330 Z ' +
-    // Handlebar / stem
-    'M1100 420 L1180 280 ' +
-    'M1120 270 L1280 250 L1285 275 L1130 290 Z ' +
-    // Crank
-    'M900 730 ' +
-    'm -55 0 a 55 55 0 1 0 110 0 a 55 55 0 1 0 -110 0 ' +
-    'M900 730 L860 820 L890 830 L920 760 Z',
+  d: [
+    wheelRing(340, 780, 270, 175),
+    wheelRing(1410, 780, 270, 175),
+    // Thick diamond frame tubes that meet cleanly at hubs / BB / joints
+    'M340 780 L390 745 L720 430 L760 470 L390 815 Z ' + // seat stay / chainstay band
+      'M720 450 L760 415 L1140 415 L1180 450 L760 485 Z ' + // top tube
+      'M1140 450 L1180 415 L1410 745 L1370 780 L1140 485 Z ' + // fork / head tube band
+      'M720 450 L760 485 L940 745 L900 780 L700 485 Z ' + // seat tube
+      'M900 780 L1140 450 L1180 485 L960 815 Z ' + // down tube
+      // Seat post + saddle attached to seat tube top
+      'M720 320 L760 450 L700 450 L680 340 Z ' +
+      'M600 295 L800 275 L815 320 L620 345 Z ' +
+      // Stem + flat bar attached to head tube
+      'M1140 415 L1200 285 L1240 300 L1180 450 Z ' +
+      'M1160 265 L1360 245 L1375 290 L1180 305 Z ' +
+      // Bottom bracket + crank
+      'M900 780 m-55 0 a55 55 0 1 0 110 0 a55 55 0 1 0 -110 0 ' +
+      'M900 780 L850 880 L900 895 L940 810 Z',
+  ],
 }
 
 const BICYCLE_FRONT_PATH: ScaleReferencePath = {
   viewBox: { width: 600, height: 1050 },
-  d:
-    'M300 780 A220 220 0 1 1 300 781 Z ' +
-    'M300 780 A130 130 0 1 0 300 781 Z ' +
-    // Fork + bars + frame
-    'M270 780 ' +
-    'L270 420 ' +
-    'L240 320 ' +
-    'L120 300 ' +
-    'L115 270 ' +
-    'L300 280 ' +
-    'L485 270 ' +
-    'L480 300 ' +
-    'L360 320 ' +
-    'L330 420 ' +
-    'L330 780 Z ' +
-    // Seat behind
-    'M260 360 L300 340 L340 360 L320 400 L280 400 Z',
+  d: [
+    wheelRing(300, 830, 220, 140),
+    'M270 830 ' +
+      'L265 450 ' +
+      'L230 330 ' +
+      'L95 305 ' +
+      'L90 270 ' +
+      'L300 280 ' +
+      'L510 270 ' +
+      'L505 305 ' +
+      'L370 330 ' +
+      'L335 450 ' +
+      'L330 830 Z ' +
+      // Saddle behind stem
+      'M250 355 L300 330 L350 355 L335 400 L265 400 Z',
+  ],
 }
 
 const BICYCLE_REAR_PATH: ScaleReferencePath = {
   viewBox: { width: 600, height: 1050 },
-  d:
-    'M300 780 A220 220 0 1 1 300 781 Z ' +
-    'M300 780 A130 130 0 1 0 300 781 Z ' +
-    'M255 780 ' +
-    'L250 500 ' +
-    'L240 380 ' +
-    'L260 320 ' +
-    'L300 300 ' +
-    'L340 320 ' +
-    'L360 380 ' +
-    'L350 500 ' +
-    'L345 780 Z ' +
-    // Saddle
-    'M250 310 L300 280 L350 310 L340 345 L260 345 Z ' +
-    // Rack hint
-    'M230 420 L370 420 L365 445 L235 445 Z',
+  d: [
+    wheelRing(300, 830, 220, 140),
+    'M250 830 ' +
+      'L245 520 ' +
+      'L235 390 ' +
+      'L260 320 ' +
+      'L300 295 ' +
+      'L340 320 ' +
+      'L365 390 ' +
+      'L355 520 ' +
+      'L350 830 Z ' +
+      'M245 305 L300 270 L355 305 L345 345 L255 345 Z ' +
+      'M220 425 L380 425 L375 455 L225 455 Z',
+  ],
 }
 
 const BICYCLE_TOP_PATH: ScaleReferencePath = {
   viewBox: { width: 1750, height: 600 },
-  d:
-    'M320 300 A230 230 0 1 1 320 301 Z ' +
-    'M1430 300 A230 230 0 1 1 1430 301 Z ' +
-    // Frame top tubes
-    'M320 300 L700 260 L1100 260 L1430 300 ' +
-    'L1100 340 L700 340 Z ' +
-    // Handlebars
-    'M1100 260 L1250 160 L1320 170 L1180 280 Z ' +
-    'M1100 340 L1250 440 L1320 430 L1180 320 Z ' +
-    // Saddle
-    'M620 250 L780 240 L800 300 L780 360 L620 350 Z',
+  d: [
+    wheelRing(340, 300, 230, 145),
+    wheelRing(1410, 300, 230, 145),
+    'M340 300 L700 250 L1120 250 L1410 300 L1120 350 L700 350 Z ' +
+      'M1120 250 L1280 145 L1360 160 L1200 280 Z ' +
+      'M1120 350 L1280 455 L1360 440 L1200 320 Z ' +
+      'M620 245 L800 230 L825 300 L800 370 L620 355 Z',
+  ],
 }
 
 const PERSON_PATHS: Record<CarView, ScaleReferencePath> = {
