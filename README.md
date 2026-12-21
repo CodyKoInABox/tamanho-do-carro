@@ -1,14 +1,23 @@
 # Tamanho do Carro
 
-Compare o tamanho dos carros brasileiros visualmente.
+Compare o tamanho dos carros brasileiros visualmente — em escala real, no navegador.
 
-Aplicação web inspirada no [carsized.com](https://www.carsized.com), focada no mercado brasileiro: escolha modelos e veja comprimento, largura e altura lado a lado.
+**Demo ao vivo:** [https://codykoinabox.github.io/tamanho-do-carro/](https://codykoinabox.github.io/tamanho-do-carro/)
 
-**Live:** [https://codykoinabox.github.io/tamanho-do-carro/](https://codykoinabox.github.io/tamanho-do-carro/)
+Inspirado no [carsized.com](https://www.carsized.com), mas focado no mercado brasileiro: clássicos históricos, lançamentos modernos, chineses/EVs, SUVs, picapes e hatchbacks do dia a dia.
 
-## Catálogo
+## O que você pode fazer
 
-O catálogo curado em `src/data/cars.ts` cobre **130+ modelos** do mercado brasileiro (dimensões oficiais em mm), com destaque para chineses/EVs, SUVs/picapes populares, premium (BMW, Audi, Mercedes, Volvo, Mini) e benchmarks de trade-in (Gol, Fox, Uno, EcoSport, Prisma, Sandero…) — inclusive entradas ausentes ou raras no CarSized.
+- **162+ carros brasileiros** no catálogo (dimensões oficiais em mm), dos clássicos aos lançamentos recentes
+- **Vistas em escala real** — lateral, frontal, traseira e topo
+- **Sobreposição** com alinhamento livre para enxergar a diferença de tamanho
+- **Fotos reais** da Wikimedia Commons + **Estúdio de foto em escala**
+- **Linha comparativa** de até 4 carros, compartilhável por URL e exportável em PNG
+- **Simulador de Garagem** — vaga, portas, portão estreito, altura de teto/shopping e baliza na rua
+- **Simulador de Lombada & Rampa** — vão livre vs obstáculos brasileiros
+- **Porta-malas & Malas** — quanto cabe de verdade
+- **Rankings do Brasil**, **Evolução das Gerações** e **Carro Customizado**
+- **PWA offline** e **atalhos de teclado** para comparar sem fricção
 
 ## Stack
 
@@ -17,28 +26,6 @@ O catálogo curado em `src/data/cars.ts` cobre **130+ modelos** do mercado brasi
 - lucide-react
 - Vitest + Testing Library
 
-## Funcionalidades (roadmap)
-
-- [x] Scaffold do frontend, tooling e CI
-- [x] Catálogo de carros brasileiros (tipos, dados, utilitários)
-- [x] Motor de comparação visual (canvas)
-- [x] Seleção e overlay de modelos
-- [x] Compartilhamento de comparações
-- [x] Tabela de especificações e checagem de garagem
-- [x] Explorar catálogo (busca, filtros, ordenação e atalhos para comparar)
-- [x] Tema claro/escuro e SEO
-- [x] Deploy no GitHub Pages
-- [x] Pipeline de fotos recortadas em escala real + fallback de silhueta
-- [x] Silhuetas SVG proporcionais (entre-eixos / vão livre + arquétipos de carroceria)
-- [x] Toggle Visual Auto / Silhueta + atribuição de foto
-- [x] Download da comparação (`Baixar PNG` / SVG)
-- [x] Guia de contribuição em português
-- [x] Minha Garagem (favoritos + histórico recente no localStorage)
-
-## Contribuindo
-
-Quer incluir um modelo brasileiro ou enviar recortes transparentes em escala real? Veja o **[guia de contribuição](./CONTRIBUTING.md)** (ficha técnica em mm, estrutura `public/cars/<car-id>/`, licenças CC/livres).
-
 ## Desenvolvimento local
 
 ```bash
@@ -46,15 +33,23 @@ npm install
 npm run dev
 ```
 
-## Scripts
+Abra o endereço que o Vite imprimir (geralmente `http://localhost:5173`).
+
+### Scripts
 
 | Comando | Descrição |
 | --- | --- |
+| `npm install` | Instala as dependências |
 | `npm run dev` | Servidor de desenvolvimento |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | Verificação de tipos (`tsc --noEmit`) |
 | `npm run test` | Testes com Vitest |
 | `npm run build` | Build de produção |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Verificação de tipos (`tsc --noEmit`) |
+| `npm run preview` | Preview do build local |
+
+## Contribuindo
+
+Quer incluir um modelo brasileiro ou enviar recortes transparentes em escala real? Veja o **[guia de contribuição](./CONTRIBUTING.md)** (ficha técnica em mm, estrutura `public/cars/<car-id>/`, licenças CC/livres).
 
 ## GitHub Pages
 
