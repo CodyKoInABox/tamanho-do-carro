@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getCarById } from '../data/cars'
@@ -136,26 +136,77 @@ describe('ComparisonCanvas', () => {
     expect(stage).toHaveAttribute('data-mode', 'overlay')
   })
 
-  it('switches overlay alignment between Traseira, Centro and Frente', async () => {
+  it('switches overlay alignment between Traseira, Frente, Centro and Eixo diant.', async () => {
     const user = userEvent.setup()
     render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
 
     const stage = screen.getByTestId('comparison-stage')
     expect(stage).toHaveAttribute('data-alignment', 'rear')
+    expect(screen.getByTestId('overlay-align-toolbar')).toBeInTheDocument()
 
     // Alignment control uses the same labels as the view switcher for
     // Traseira; scope clicks to the alignment fieldset via aria group.
     const alignGroup = screen.getByRole('group', { name: 'Alinhamento' })
-    await user.click(within(alignGroup).getByRole('button', { name: 'Centro' }))
-    expect(stage).toHaveAttribute('data-alignment', 'center')
-
     await user.click(within(alignGroup).getByRole('button', { name: 'Frente' }))
     expect(stage).toHaveAttribute('data-alignment', 'front')
+    expect(screen.queryByTestId('overlay-delta-readout')).not.toBeInTheDocument()
+
+    await user.click(within(alignGroup).getByRole('button', { name: 'Centro' }))
+    expect(stage).toHaveAttribute('data-alignment', 'center')
+    expect(screen.getByTestId('overlay-delta-readout')).toBeInTheDocument()
+
+    await user.click(
+      within(alignGroup).getByRole('button', { name: 'Eixo diant.' }),
+    )
+    expect(stage).toHaveAttribute('data-alignment', 'front-axle')
+    expect(screen.getByTestId('overlay-delta-readout')).toBeInTheDocument()
 
     await user.click(
       within(alignGroup).getByRole('button', { name: 'Traseira' }),
     )
     expect(stage).toHaveAttribute('data-alignment', 'rear')
+  })
+
+  it('slides Carro B with Deslizar slider and resets via Zerar', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    const stage = screen.getByTestId('comparison-stage')
+    expect(stage).toHaveAttribute('data-manual-offset', '0')
+    expect(screen.queryByTestId('reset-manual-offset')).not.toBeInTheDocument()
+
+    const slider = screen.getByTestId('manual-offset-slider')
+    fireEvent.change(slider, { target: { value: '120' } })
+
+    expect(stage).toHaveAttribute('data-manual-offset', '120')
+    expect(screen.getByTestId('overlay-delta-readout')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('reset-manual-offset'))
+    expect(stage).toHaveAttribute('data-manual-offset', '0')
+    expect(screen.queryByTestId('reset-manual-offset')).not.toBeInTheDocument()
+  })
+
+  it('hides length alignment controls in front/rear overlay views', async () => {
+    const user = userEvent.setup()
+    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+
+    expect(screen.getByTestId('overlay-align-toolbar')).toBeInTheDocument()
+
+    const viewGroup = screen.getByRole('group', { name: 'Vista' })
+    await user.click(within(viewGroup).getByRole('button', { name: 'Frontal' }))
+    expect(screen.queryByTestId('overlay-align-toolbar')).not.toBeInTheDocument()
+    expect(screen.getByTestId('comparison-stage')).not.toHaveAttribute(
+      'data-alignment',
+    )
+
+    await user.click(
+      within(viewGroup).getByRole('button', { name: 'Superior' }),
+    )
+    expect(screen.getByTestId('overlay-align-toolbar')).toBeInTheDocument()
+    expect(screen.getByTestId('comparison-stage')).toHaveAttribute(
+      'data-alignment',
+      'rear',
+    )
   })
 
   it('brings the other car to the front in overlay mode', async () => {
