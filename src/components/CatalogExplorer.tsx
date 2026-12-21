@@ -524,7 +524,7 @@ function ActionButtons({
       <button
         type="button"
         onClick={() => onUseAsCar1(carId)}
-        className="rounded-lg bg-[var(--color-accent)] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90"
+        className="rounded-lg bg-[var(--color-accent)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-on-accent)] transition hover:opacity-90"
         data-testid={`use-as-car1-${carId}-${testIdSuffix}`}
       >
         Usar como Carro 1

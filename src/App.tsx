@@ -1,4 +1,4 @@
-import { CarFront } from 'lucide-react'
+import { CarFront, Moon, Sun } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { CarSelectorBar } from './components/CarSelectorBar'
 import { CatalogExplorer } from './components/CatalogExplorer'
@@ -11,6 +11,12 @@ import { SpecsTable } from './components/SpecsTable'
 import { getCarById } from './data/cars'
 import { comparisonPresets } from './data/presets'
 import type { CarView } from './lib/carGraphic'
+import {
+  initTheme,
+  resolveTheme,
+  toggleTheme,
+  type Theme,
+} from './lib/theme'
 import {
   buildShareableUrl,
   parseComparisonState,
@@ -52,6 +58,7 @@ function App() {
   const [view, setView] = useState<CarView>(initial.view)
   const [mode, setMode] = useState<ComparisonMode>(initial.mode)
   const [appMode, setAppMode] = useState<AppMode>('compare')
+  const [theme, setThemeState] = useState<Theme>(() => initTheme())
 
   const pair = useMemo(() => resolvePair(car1Id, car2Id), [car1Id, car2Id])
   const activePresetId = matchingPresetId(car1Id, car2Id)
@@ -60,6 +67,16 @@ function App() {
   useEffect(() => {
     syncComparisonUrl({ car1Id, car2Id, view, mode })
   }, [car1Id, car2Id, view, mode])
+
+  useEffect(() => {
+    // Keep React state aligned if something else applied the theme first
+    // (e.g. the inline pre-paint script in index.html).
+    setThemeState(resolveTheme())
+  }, [])
+
+  function handleToggleTheme() {
+    setThemeState(toggleTheme())
+  }
 
   function applyPreset(presetId: string) {
     const preset = comparisonPresets.find((p) => p.id === presetId)
@@ -103,21 +120,38 @@ function App() {
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-[var(--color-border)] bg-[color-mix(in_oklab,var(--color-surface)_82%,transparent)] backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-5 py-4 sm:px-8">
-          <div className="flex items-center gap-3">
-            <span
-              className="flex size-10 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
-              aria-hidden="true"
-            >
-              <CarFront className="size-5" strokeWidth={2.25} />
-            </span>
-            <div className="animate-fade-up">
-              <p className="font-display text-lg font-bold tracking-tight text-[var(--color-ink)] sm:text-xl">
-                Tamanho do Carro
-              </p>
-              <p className="text-sm text-[var(--color-muted)]">
-                Compare o tamanho dos carros brasileiros visualmente
-              </p>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-accent-soft)] text-[var(--color-accent)]"
+                aria-hidden="true"
+              >
+                <CarFront className="size-5" strokeWidth={2.25} />
+              </span>
+              <div className="animate-fade-up min-w-0">
+                <p className="font-display text-lg font-bold tracking-tight text-[var(--color-ink)] sm:text-xl">
+                  Tamanho do Carro
+                </p>
+                <p className="text-sm text-[var(--color-muted)]">
+                  Compare o tamanho dos carros brasileiros visualmente
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label="Alternar tema claro/escuro"
+              aria-pressed={theme === 'dark'}
+              title={theme === 'dark' ? 'Tema escuro' : 'Tema claro'}
+              data-testid="theme-toggle"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-accent)]"
+            >
+              {theme === 'dark' ? (
+                <Sun className="size-5" aria-hidden="true" strokeWidth={2.25} />
+              ) : (
+                <Moon className="size-5" aria-hidden="true" strokeWidth={2.25} />
+              )}
+            </button>
           </div>
 
           <nav
@@ -185,7 +219,7 @@ function App() {
                       aria-pressed={active}
                       className={
                         active
-                          ? 'shrink-0 rounded-full bg-[var(--color-accent)] px-3.5 py-1.5 text-sm font-semibold text-white'
+                          ? 'shrink-0 rounded-full bg-[var(--color-accent)] px-3.5 py-1.5 text-sm font-semibold text-[var(--color-on-accent)]'
                           : 'shrink-0 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]'
                       }
                     >
@@ -257,7 +291,7 @@ function ModeTab({
       data-testid={testId}
       className={
         active
-          ? 'flex-1 rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-white'
+          ? 'flex-1 rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-[var(--color-on-accent)]'
           : 'flex-1 rounded-lg px-3 py-2 text-sm font-medium text-[var(--color-muted)] transition hover:text-[var(--color-ink)]'
       }
     >

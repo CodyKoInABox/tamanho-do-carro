@@ -431,7 +431,7 @@ export function GarageFitChecker({
               onClick={() => applyPreset(preset.id)}
               className={
                 active
-                  ? 'rounded-full bg-[var(--color-accent)] px-3.5 py-1.5 text-sm font-semibold text-white'
+                  ? 'rounded-full bg-[var(--color-accent)] px-3.5 py-1.5 text-sm font-semibold text-[var(--color-on-accent)]'
                   : 'rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:border-[var(--color-accent)] hover:text-[var(--color-ink)]'
               }
             >
@@ -457,7 +457,7 @@ export function GarageFitChecker({
                       onClick={() => switchInputUnit(unit)}
                       className={
                         active
-                          ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-white'
+                          ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-[var(--color-on-accent)]'
                           : 'rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
                       }
                     >
@@ -486,7 +486,7 @@ export function GarageFitChecker({
                       onClick={() => setUseMirrors(option.id)}
                       className={
                         active
-                          ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-white'
+                          ? 'rounded-lg bg-[var(--color-accent)] px-3 py-1.5 text-sm font-semibold text-[var(--color-on-accent)]'
                           : 'rounded-lg px-3 py-1.5 text-sm font-medium text-[var(--color-muted)] transition hover:bg-[var(--color-accent-soft)] hover:text-[var(--color-ink)]'
                       }
                     >
@@ -600,7 +600,7 @@ export function GarageFitChecker({
                       onClick={() => setDiagramSelection(option.id)}
                       className={
                         active
-                          ? 'rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-semibold text-white'
+                          ? 'rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-semibold text-[var(--color-on-accent)]'
                           : 'rounded-md px-2.5 py-1 text-xs font-medium text-[var(--color-muted)]'
                       }
                     >

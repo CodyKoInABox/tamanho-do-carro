@@ -1,19 +1,22 @@
 @import 'tailwindcss';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
   --font-display: 'Sora', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Manrope', ui-sans-serif, system-ui, sans-serif;
 
-  --color-bg: light-dark(#f3f6f8, #0f1418);
-  --color-surface: light-dark(#ffffff, #182028);
-  --color-ink: light-dark(#14202b, #e8eef3);
-  --color-muted: light-dark(#5b6b78, #9aabba);
-  --color-accent: light-dark(#0f766e, #2dd4bf);
-  --color-accent-soft: light-dark(#ccfbf1, #134e4a);
-  --color-border: light-dark(#d5dee6, #2a3642);
-  --color-grid: light-dark(#e4ebf0, #1c262f);
+  --color-bg: #f3f6f8;
+  --color-surface: #ffffff;
+  --color-ink: #14202b;
+  --color-muted: #5b6b78;
+  --color-accent: #0f766e;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #ccfbf1;
+  --color-border: #d5dee6;
+  --color-grid: #e4ebf0;
 
   font-family: var(--font-body);
   background-color: var(--color-bg);
@@ -23,6 +26,20 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-bg: #0f1418;
+  --color-surface: #182028;
+  --color-ink: #e8eef3;
+  --color-muted: #9aabba;
+  --color-accent: #2dd4bf;
+  --color-on-accent: #0f1418;
+  --color-accent-soft: #134e4a;
+  --color-border: #2a3642;
+  --color-grid: #1c262f;
 }
 
 body {
@@ -41,6 +58,7 @@ body {
       transparent 50%
     ),
     var(--color-bg);
+  color: var(--color-ink);
 }
 
 #root {
@@ -92,4 +110,8 @@ dialog.car-picker-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   backdrop-filter: blur(2px);
+}
+
+.dark dialog.car-picker-dialog::backdrop {
+  background: color-mix(in oklab, #020617 72%, transparent);
 }
