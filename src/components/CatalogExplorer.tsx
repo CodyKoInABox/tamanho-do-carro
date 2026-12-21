@@ -39,6 +39,7 @@ import {
 } from '../lib/similarity'
 import type { BodyType, CarModel, Powertrain } from '../types/car'
 import { CarGraphic } from './CarGraphic'
+import { DimensionRankings } from './DimensionRankings'
 import { SaveCarButton } from './SaveCarButton'
 
 type LengthInputUnit = Extract<LinearUnit, 'cm' | 'm'>
@@ -343,6 +344,13 @@ export function CatalogExplorer({
           hint="Modelos raros ou ausentes no carsized.com"
         />
       </dl>
+
+      <DimensionRankings
+        catalog={catalog}
+        onUseAsCar1={onUseAsCar1}
+        onUseAsCar2={onUseAsCar2}
+        onComparePair={onComparePair}
+      />
 
       <div className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5">
         <label className="relative block">
