@@ -120,6 +120,7 @@ describe('customPhotoStorage — persistence', () => {
 describe('customPhotoStorage — merge into CarVisualMeta', () => {
   it('merges local photos into visual URLs without mutating the catalog car', () => {
     const kwid = getCarById(CAR_ID)!
+    const originalSideImageUrl = kwid.visual.sideImageUrl
     saveCustomPhoto(CAR_ID, 'side', {
       dataUrl: TINY_PNG,
       flipHorizontal: true,
@@ -134,7 +135,7 @@ describe('customPhotoStorage — merge into CarVisualMeta', () => {
     expect(merged.visual.rearImageUrl).toBe(kwid.visual.rearImageUrl)
     // Flip is baked into the applied crop — clear catalog flip for side.
     expect(merged.visual.flipSideHorizontal).toBe(false)
-    expect(kwid.visual.sideImageUrl).toBeUndefined()
+    expect(kwid.visual.sideImageUrl).toBe(originalSideImageUrl)
 
     expect(hasLocalCustomPhotoOnCar(merged, 'side')).toBe(true)
     expect(hasLocalCustomPhotoOnCar(merged, 'front')).toBe(true)

@@ -1005,6 +1005,7 @@ export function CarGraphic({
           objectFit: 'fill',
           objectPosition: 'center bottom',
           display: 'block',
+          filter: 'drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22))',
           transform: flip ? 'scaleX(-1)' : undefined,
         }}
       />

@@ -255,7 +255,9 @@ describe('ComparisonCanvas', () => {
   })
 
   it('shows silhouette scale badges by default and photo badges when cutouts exist', () => {
-    const first = render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+    const silhouetteA = getCarById('byd-yuan-pro')!
+    const silhouetteB = getCarById('gwm-haval-h6')!
+    const first = render(<ComparisonCanvas car1={silhouetteA} car2={silhouetteB} />)
     const badges = screen.getAllByTestId('scale-source-badge')
     expect(badges).toHaveLength(2)
     expect(badges[0]).toHaveTextContent('Silhueta proporcional em escala')
@@ -263,16 +265,16 @@ describe('ComparisonCanvas', () => {
     first.unmount()
 
     const carWithPhoto = {
-      ...kwid,
+      ...silhouetteB,
       visual: {
-        ...kwid.visual,
-        sideImageUrl: 'cars/renault-kwid/side.webp',
+        ...silhouetteB.visual,
+        sideImageUrl: 'cars/renault-kwid-side.webp',
         photoAttribution: 'Acervo demo',
         photoLicense: 'CC0-1.0',
         photoSourceUrl: 'https://example.com/kwid',
       },
     }
-    render(<ComparisonCanvas car1={dolphinMini} car2={carWithPhoto} />)
+    render(<ComparisonCanvas car1={silhouetteA} car2={carWithPhoto} />)
     const photoBadges = screen
       .getAllByTestId('scale-source-badge')
       .filter((node) => node.getAttribute('data-source') === 'photo')
@@ -336,7 +338,9 @@ describe('ComparisonCanvas', () => {
   })
 
   it('hides the Visual toggle when neither car has a photo', () => {
-    render(<ComparisonCanvas car1={dolphinMini} car2={kwid} />)
+    const silhouetteA = getCarById('byd-yuan-pro')!
+    const silhouetteB = getCarById('gwm-haval-h6')!
+    render(<ComparisonCanvas car1={silhouetteA} car2={silhouetteB} />)
     expect(screen.queryByRole('group', { name: 'Visual' })).not.toBeInTheDocument()
   })
 

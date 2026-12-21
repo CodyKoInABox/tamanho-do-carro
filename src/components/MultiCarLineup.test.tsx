@@ -367,7 +367,7 @@ describe('App lineup tab', () => {
   })
 
   it('hides the Visual toggle when no lineup car has a cutout photo', () => {
-    render(<MultiCarLineup carIds={[dolphinMini.id, yuanPro.id]} />)
+    render(<MultiCarLineup carIds={[yuanPro.id, 'gwm-haval-h6']} />)
     expect(screen.queryByRole('group', { name: 'Visual' })).not.toBeInTheDocument()
     expect(
       screen.queryByTestId('lineup-photo-attribution'),

@@ -1,11 +1,12 @@
 import type { CarModel } from '../types/car'
+import { STUDIO_SIDE_CUTOUTS } from './studioCutouts'
 
 /**
  * Curated Brazilian-market car catalog.
  * Dimensions are in millimeters / liters / kg from official BR spec sheets
  * (manufacturer sites, manuals, and homologation data for models sold in Brazil).
  */
-export const cars: CarModel[] = [
+const rawCars: CarModel[] = [
   // ─── BYD ─────────────────────────────────────────────────────────────
   {
     id: 'byd-dolphin-mini',
@@ -6396,6 +6397,18 @@ export const cars: CarModel[] = [
   },
 
 ]
+
+export const cars: CarModel[] = rawCars.map((car) => {
+  const sideImageUrl = car.visual.sideImageUrl ?? STUDIO_SIDE_CUTOUTS[car.id]
+  if (!sideImageUrl) return car
+  return {
+    ...car,
+    visual: {
+      ...car.visual,
+      sideImageUrl,
+    },
+  }
+})
 
 /** Lookup a catalog car by stable slug id. */
 export function getCarById(id: string): CarModel | undefined {
