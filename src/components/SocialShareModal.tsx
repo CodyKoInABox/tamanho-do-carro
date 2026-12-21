@@ -1,5 +1,19 @@
-import { Check, Copy, Download, ExternalLink, Share2, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import {
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  QrCode,
+  Share2,
+  Smartphone,
+  X,
+} from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  downloadQrPng,
+  generateQrSvg,
+  qrSvgToPngBlob,
+} from '../lib/qrCode'
 import {
   carDisplayName,
   downloadSocialShareCard,
@@ -60,22 +74,41 @@ export function SocialShareModal({
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const whatsappPreviewId = useId()
+  const qrTitleId = useId()
   const [format, setFormat] = useState<SocialShareFormat>('landscape')
   const [theme, setTheme] = useState<SocialShareTheme>('dark')
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [busy, setBusy] = useState<'download' | 'share' | null>(null)
+  const [busy, setBusy] = useState<'download' | 'share' | 'qr-png' | null>(
+    null,
+  )
   const [feedback, setFeedback] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
   const copiedTimer = useRef<number | null>(null)
+  const linkCopiedTimer = useRef<number | null>(null)
 
   const shareUrl = resolveShareUrl(carA, carB)
   const whatsappText = formatWhatsAppComparison(carA, carB, shareUrl)
   const whatsappHref = buildWhatsAppShareUrl(whatsappText)
+  const qrSvg = useMemo(
+    () =>
+      generateQrSvg(shareUrl, {
+        moduleSize: 4,
+        darkColor: '#000000',
+        lightColor: '#ffffff',
+        ecc: 'M',
+        quietZone: 4,
+      }),
+    [shareUrl],
+  )
 
   useEffect(() => {
     return () => {
       if (copiedTimer.current !== null) {
         window.clearTimeout(copiedTimer.current)
+      }
+      if (linkCopiedTimer.current !== null) {
+        window.clearTimeout(linkCopiedTimer.current)
       }
     }
   }, [])
@@ -99,9 +132,14 @@ export function SocialShareModal({
       setFeedback(null)
       setBusy(null)
       setCopied(false)
+      setLinkCopied(false)
       if (copiedTimer.current !== null) {
         window.clearTimeout(copiedTimer.current)
         copiedTimer.current = null
+      }
+      if (linkCopiedTimer.current !== null) {
+        window.clearTimeout(linkCopiedTimer.current)
+        linkCopiedTimer.current = null
       }
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev)
@@ -225,6 +263,40 @@ export function SocialShareModal({
       setCopied(false)
       copiedTimer.current = null
     }, COPIED_FEEDBACK_MS)
+  }
+
+  async function handleCopyShareLink() {
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+    } catch {
+      window.prompt('Copie o link da comparação:', shareUrl)
+      return
+    }
+
+    setLinkCopied(true)
+    setFeedback('Link da comparação copiado.')
+    if (linkCopiedTimer.current !== null) {
+      window.clearTimeout(linkCopiedTimer.current)
+    }
+    linkCopiedTimer.current = window.setTimeout(() => {
+      setLinkCopied(false)
+      linkCopiedTimer.current = null
+    }, COPIED_FEEDBACK_MS)
+  }
+
+  async function handleDownloadQrPng() {
+    setBusy('qr-png')
+    setFeedback(null)
+    try {
+      const blob = await qrSvgToPngBlob(qrSvg, 2)
+      const filename = `tamanho-do-carro-qr-${carA.id}-vs-${carB.id}.png`
+      downloadQrPng(blob, filename)
+      setFeedback(`QR baixado: ${filename}`)
+    } catch {
+      setFeedback('Falha ao baixar o QR Code. Tente novamente.')
+    } finally {
+      setBusy(null)
+    }
   }
 
   const title = `${carDisplayName(carA)} vs ${carDisplayName(carB)}`
@@ -370,6 +442,103 @@ export function SocialShareModal({
             <Share2 className="size-4" aria-hidden="true" />
             {busy === 'share' ? 'Compartilhando…' : 'Compartilhar'}
           </button>
+        </div>
+
+        <div
+          className="flex flex-col gap-3 border-t border-[var(--color-border)] pt-4"
+          data-testid="social-share-qr"
+          aria-labelledby={qrTitleId}
+        >
+          <details
+            className="group rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]"
+            data-testid="social-share-qr-details"
+          >
+            <summary
+              className="cursor-pointer list-none px-3 py-2.5 transition hover:bg-[var(--color-accent-soft)] [&::-webkit-details-marker]:hidden"
+            >
+              <span className="inline-flex w-full items-center justify-between gap-2">
+                <span className="inline-flex min-w-0 items-center gap-2">
+                  <Smartphone
+                    className="size-4 shrink-0 text-[var(--color-accent)]"
+                    aria-hidden="true"
+                  />
+                  <span
+                    id={qrTitleId}
+                    className="text-sm font-semibold text-[var(--color-ink)]"
+                  >
+                    Abrir no celular (QR Code)
+                  </span>
+                </span>
+                <span
+                  className="text-xs font-medium text-[var(--color-muted)] group-open:hidden"
+                  aria-hidden="true"
+                >
+                  Mostrar
+                </span>
+                <span
+                  className="hidden text-xs font-medium text-[var(--color-muted)] group-open:inline"
+                  aria-hidden="true"
+                >
+                  Ocultar
+                </span>
+              </span>
+            </summary>
+
+            <div className="flex flex-col gap-3 border-t border-[var(--color-border)] px-3 py-3">
+              <p className="text-sm text-[var(--color-muted)]">
+                Aponte a câmera do celular para abrir esta comparação na
+                garagem ou concessionária.
+              </p>
+
+              <div
+                className="mx-auto w-fit rounded-lg border border-[var(--color-border)] bg-white p-2"
+                data-testid="social-share-qr-frame"
+              >
+                <div
+                  className="size-[11rem] [&_svg]:size-full"
+                  data-testid="social-share-qr-svg"
+                  // Local SVG only — generated offline from the shareable URL.
+                  dangerouslySetInnerHTML={{ __html: qrSvg }}
+                  aria-hidden="true"
+                />
+                <span className="sr-only">
+                  QR Code da URL compartilhável desta comparação.
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleDownloadQrPng()
+                  }}
+                  disabled={busy !== null}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] disabled:opacity-60 sm:flex-none"
+                  data-testid="social-share-qr-download"
+                  aria-label="Baixar QR Code em PNG"
+                >
+                  <QrCode className="size-4" aria-hidden="true" />
+                  {busy === 'qr-png' ? 'Baixando QR…' : 'Baixar QR (PNG)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleCopyShareLink()
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-ink)] transition hover:bg-[var(--color-accent-soft)] sm:flex-none"
+                  data-testid="social-share-qr-copy-link"
+                  aria-label="Copiar link compartilhável"
+                >
+                  {linkCopied ? (
+                    <Check className="size-4" aria-hidden="true" />
+                  ) : (
+                    <Copy className="size-4" aria-hidden="true" />
+                  )}
+                  {linkCopied ? 'Link copiado!' : 'Copiar link'}
+                </button>
+              </div>
+            </div>
+          </details>
         </div>
 
         <div
