@@ -1,5 +1,10 @@
 import { useState } from 'react'
 import {
+  axleLayout,
+  defaultTireDiameterMm,
+  resolveGroundClearanceMm,
+} from '../lib/axleLayout'
+import {
   graphicSizeMm,
   imageUrlForView,
   type CarView,
@@ -29,27 +34,6 @@ function shade(hex: string, amount: number): string {
   const g = Math.min(255, Math.max(0, ((num >> 8) & 0xff) + amount))
   const b = Math.min(255, Math.max(0, (num & 0xff) + amount))
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`
-}
-
-function defaultTireDiameter(car: CarModel): number {
-  return car.dimensions.tireDiameterMm ?? Math.round(car.dimensions.heightMm * 0.42)
-}
-
-function defaultGroundClearance(car: CarModel): number {
-  return car.dimensions.groundClearanceMm ?? Math.round(car.dimensions.heightMm * 0.1)
-}
-
-function axleLayout(car: CarModel): { frontX: number; rearX: number; tireR: number } {
-  const length = car.dimensions.lengthMm
-  const wheelbase = car.dimensions.wheelbaseMm
-  const tireR = defaultTireDiameter(car) / 2
-  const overhang = Math.max(length - wheelbase, tireR * 2)
-  const { hoodRatio, trunkRatio } = car.visual
-  const ratioSum = hoodRatio + trunkRatio || 1
-  const frontOverhang = overhang * (hoodRatio / ratioSum)
-  const frontX = Math.min(Math.max(frontOverhang, tireR * 1.15), length - wheelbase - tireR)
-  const rearX = frontX + wheelbase
-  return { frontX, rearX, tireR }
 }
 
 function SideWheel({
@@ -157,7 +141,7 @@ function SideSilhouette({
   const H = car.dimensions.heightMm
   const { hoodRatio, cabinRatio, trunkRatio, roofSlope } = car.visual
   const bodyType = car.bodyType
-  const clearance = defaultGroundClearance(car)
+  const clearance = resolveGroundClearanceMm(car)
   const { frontX, rearX, tireR } = axleLayout(car)
   const rockerY = H - clearance
   const dark = shade(color, -28)
@@ -387,8 +371,8 @@ function OrthoSilhouette({
   const W = car.dimensions.widthWithMirrorsMm ?? car.dimensions.widthMm
   const bodyW = car.dimensions.widthMm
   const H = car.dimensions.heightMm
-  const clearance = defaultGroundClearance(car)
-  const tireR = defaultTireDiameter(car) / 2
+  const clearance = resolveGroundClearanceMm(car)
+  const tireR = defaultTireDiameterMm(car) / 2
   const dark = shade(color, -28)
   const light = shade(color, 36)
   const glass = '#9ec4d6'
